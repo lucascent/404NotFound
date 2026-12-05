@@ -4,8 +4,8 @@
 const STILL = [{ i: 0, a: 0, z: 90 }, { i: 0, a: 0, z: 270 }];
 
 export const WALLPAPERS = [
-  // Two photographs, cut from ../design-assets/wallpapers/{bloom,ginkgo}.jpg by
-  // scripts/wallpaper-still.mjs (npm run wallpapers).
+  // Two Sown renders. scripts/wallpaper-still.mjs resizes the full-resolution
+  // exports in design-assets/wallpapers/{bloom,ginkgo}.jpg (npm run wallpapers).
   { id: 'bloom', name: '红叶', credit: '红叶壁纸', swatch: 0, solar: STILL },
   { id: 'ginkgo', name: '银杏', credit: '银杏壁纸', swatch: 0, solar: STILL },
   // Two soft gradients drawn in code by scripts/wallpaper-render/gradients.mjs; their 6K masters

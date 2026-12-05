@@ -1,7 +1,5 @@
 # 404NotFound
 
-[English](README.md)
-
 > The loneliness that inevitably comes with growth seems to be the hardest thing to endure. How to escape loneliness or how to live with it becomes the first difficulty we face. The way out takes me back to the two books I referred to — to reading.
 >
 > 必然的孤獨好像是成長過程中最難熬的，怎樣逃離孤獨或者怎樣與孤獨共處成了我們面臨的首要困境，而掙脫困境的方式，迴歸到了我所引用到的兩本書——閱讀。
@@ -48,6 +46,8 @@
 
 ![中文路由器概覽，顯示介面狀態、資源用量和流量圖表](previews/prism-overview-zh.png)
 
+[English](README.md)
+
 ## 使用面板
 
 - 概覽預設有 13 張卡片，可自行排列網路介面、CPU、記憶體、流量和儲存空間等讀數。裝置離線或暫時讀不到資料時，狀態會顯示在原來的位置。
@@ -83,9 +83,9 @@ npm --prefix panel run dev
 | [panel/](panel/) | React 面板、RPC 用戶端、本機模擬路由器與素材工具 |
 | [firmware/](firmware/) | 固定版本的來源清單、補丁、裝置端套件與建置設定 |
 | [scripts/](scripts/) | 原始碼準備、預裝套件核對與 Parallels 磁碟轉換工具 |
-| [design-assets/wallpapers/](design-assets/wallpapers/) | 原創攝影與漸層桌布的完整解析度原圖 |
+| [design-assets/wallpapers/](design-assets/wallpapers/) | 完整解析度的桌布原圖，紅葉與銀杏由 [Sown](https://github.com/lucascent/Sown) 程式化生成 |
 | [previews/](previews/) | 中英文登入頁和概覽頁的 4K 截圖 |
 
 ## 授權
 
-Haosheng 的原創面板、玻璃設計與內建桌布採用 Apache-2.0。OpenWrt 和隨附的第三方軟體沿用各自的授權條款。[授權說明](LICENSE) · [第三方聲明](THIRD_PARTY_NOTICES.md)
+原創面板、玻璃設計與內建桌布採用 Apache-2.0。OpenWrt 和隨附的第三方軟體沿用各自的授權條款。[授權說明](LICENSE) · [第三方聲明](THIRD_PARTY_NOTICES.md)

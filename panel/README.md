@@ -15,11 +15,11 @@ Open <http://localhost:5190> and sign in with `root` and `demo`. Restarting the 
 
 ## Wallpapers and glass
 
-Five static wallpapers ship with the panel. Red Leaves and Ginkgo use the original photographs. Prism and Blue Wave are gradients rendered in code. Plain is a warm grey. The full-size artwork is available in [design-assets/wallpapers](../design-assets/wallpapers/).
+Five static wallpapers ship with the panel. Red Leaves and Ginkgo were generated with Sown. Prism and Blue Wave are gradients rendered in code. Plain is a warm grey. [Full-resolution artwork](../design-assets/wallpapers/) · [Sown](https://github.com/lucascent/Sown)
 
 The picker appears on the sign-in page and in the signed-in panel. Select `+` to choose a local image. The browser corrects its orientation, scales it to at most 2560 pixels on the long edge and stores a copy in IndexedDB for the next visit. The panel computes a luminance map for each wallpaper to adjust the glass and the text over the image.
 
-Development and production builds generate luminance maps from the bundled JPEGs. After editing the photographs or the gradient renderer, run `npm --prefix panel run wallpapers` to regenerate the photographic and gradient frames and refresh the maps. [Gradient renderer](scripts/wallpaper-render/gradients.mjs)
+Development and production builds generate luminance maps from the bundled JPEGs. After replacing the Sown exports or editing the gradient renderer, run `npm --prefix panel run wallpapers` to rebuild the wallpaper images and refresh the maps. [Gradient renderer](scripts/wallpaper-render/gradients.mjs)
 
 ## Build and package
 

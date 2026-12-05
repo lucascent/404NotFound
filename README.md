@@ -1,7 +1,5 @@
 # 404NotFound
 
-[中文](README.zh.md)
-
 > The loneliness that inevitably comes with growth seems to be the hardest thing to endure. How to escape loneliness or how to live with it becomes the first difficulty we face. The way out takes me back to the two books I referred to — to reading.
 >
 > Over a long stretch of loneliness, I spent my days feeling low and lost, empty inside, and could hardly take an interest in life. With nothing to occupy me, I opened a book. A page, then another, a book, then another, until my room could hold no more books. Little by little, the feeling of loneliness seemed to fade. Sometimes I would lose myself in a book, in a piece, in a paragraph. Across time and space, I felt an affinity with the author and found in them someone who understood me. In that free and exhilarating exchange of ideas, the loneliness suddenly vanished. Our hearts had met in the pages of a book.
@@ -27,6 +25,8 @@
 ![English sign-in screen with the clock and frosted-glass form over the Prism wallpaper](previews/prism-login-en.png)
 
 ![English router overview with interface status, resource usage and traffic charts](previews/prism-overview-en.png)
+
+[中文](README.zh.md)
 
 ## Using the panel
 
@@ -63,9 +63,9 @@ Use Linux with a case-sensitive filesystem. The build prepares OpenWrt 25.12.6 f
 | [panel/](panel/) | React UI, RPC client, local router simulator and asset tools |
 | [firmware/](firmware/) | Pinned source inputs, patches, device packages and target configurations |
 | [scripts/](scripts/) | Source preparation, package selection checks and Parallels disk conversion |
-| [design-assets/wallpapers/](design-assets/wallpapers/) | Original photographic and gradient wallpapers at full resolution |
+| [design-assets/wallpapers/](design-assets/wallpapers/) | Full-resolution artwork, including Red Leaves and Ginkgo generated with [Sown](https://github.com/lucascent/Sown) |
 | [previews/](previews/) | 4K sign-in and overview screenshots in both languages |
 
 ## License
 
-Haosheng’s original panel, glass design and built-in wallpapers are distributed under Apache-2.0. OpenWrt and the bundled third-party software carry their respective licenses. [License overview](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+The original panel, glass design and built-in wallpapers are distributed under Apache-2.0. OpenWrt and the bundled third-party software carry their respective licenses. [License overview](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
