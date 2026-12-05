@@ -1,0 +1,7 @@
+{
+  "admin/services/turboacc": {
+    "title": "Turbo ACC",
+    "action": { "type": "view", "path": "turboacc" },
+    "depends": { "acl": ["luci-app-turboacc"], "uci": { "turboacc": true } }
+  }
+}

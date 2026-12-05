@@ -1,0 +1,19 @@
+#!/bin/sh
+# Inputs were checked against the release test list by openwrt-panel-ops.
+set -eu
+host=$1 duration=$2 count=$3
+shift 3
+case "$host" in ''|-*|*[!A-Za-z0-9.:%_-]*) exit 2;; esac
+[ "$#" -gt 0 ] && [ "$#" -le 80 ] && [ "$duration" -ge 1 ] && [ "$count" -ge 1 ] || exit 2
+i=1
+while [ "$i" -le "$count" ]; do
+  for test in "$@"; do
+    case "$test" in ''|*[!a-zA-Z0-9_-]*) exit 2;; esac
+    printf '%s · %s/%s\n' "$test" "$i" "$count"
+    previous=$(find . -type f -name '*.flent.gz' | wc -l)
+    flent "$test" -H "$host" -l "$duration" -f summary -D "$PWD"
+    current=$(find . -type f -name '*.flent.gz' | wc -l)
+    [ "$current" -gt "$previous" ] || { echo "$test 未生成结果文件。" >&2; exit 1; }
+  done
+  i=$((i+1))
+done

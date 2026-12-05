@@ -1,0 +1,29 @@
+#!/bin/sh
+# fw4's "flush table" removes rules but leaves unused chains. Remove only
+# the three packaged jumps and unreferenced, empty miniupnpd chains.
+set -eu
+umask 077
+work=$(mktemp -d /tmp/panel-upnp.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+: > "$work/delete"
+while read -r parent target label; do
+	nft -a list chain inet fw4 "$parent" > "$work/list" 2>/dev/null || continue
+	awk -v parent="$parent" -v target="$target" -v label="$label" '
+		$1 == "jump" && $2 == target && $3 == "comment" &&
+		index($0, "\"Hook into miniupnpd " label " chain\"") &&
+		$(NF-1) == "handle" && $NF ~ /^[0-9]+$/ {
+			print "delete rule inet fw4 " parent " handle " $NF
+		}
+	' "$work/list" >> "$work/delete"
+done <<'EOF'
+forward upnp_forward forwarding
+dstnat upnp_prerouting prerouting
+srcnat upnp_postrouting postrouting
+EOF
+[ ! -s "$work/delete" ] || nft -f "$work/delete"
+for target in upnp_forward upnp_prerouting upnp_postrouting; do
+	nft -j list chain inet fw4 "$target" > "$work/list" 2>/dev/null || continue
+	[ -z "$(jsonfilter -i "$work/list" -e '@.nftables[*].rule.family')" ] || continue
+	# Another administrator-defined jump may still reference this chain.
+	nft delete chain inet fw4 "$target" 2>/dev/null || :
+done

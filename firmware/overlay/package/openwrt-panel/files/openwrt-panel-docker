@@ -1,0 +1,153 @@
+#!/bin/sh
+# The browser can request these operations through rpcd. Keep the socket, flags
+# and output fields here so a read permission cannot run another Docker command.
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C
+umask 077
+runtime=/var/run/openwrt-panel-docker
+
+invalid() { echo 'Invalid Docker operation or argument' >&2; exit 2; }
+docker() {
+	env -i PATH="$PATH" HOME=/root LC_ALL=C /usr/bin/docker --host unix:///var/run/docker.sock "$@"
+}
+valid_id() {
+	[ "${#1}" = 64 ] || return 1
+	case "$1" in *[!0-9a-f]*) return 1;; esac
+}
+valid_name() {
+	[ "${#1}" -le 255 ] || return 1
+	case "$1" in ''|[!a-zA-Z0-9]*|*[!a-zA-Z0-9_.-]*) return 1;; esac
+}
+valid_reference() {
+	[ "${#1}" -le 512 ] || return 1
+	case "$1" in ''|[!a-zA-Z0-9\[]*|*[!a-zA-Z0-9._/:@[\]-]*) return 1;; esac
+}
+valid_port() {
+	case "$1" in ''|0*|*[!0-9]*) return 1;; esac
+	[ "${#1}" -le 5 ] && [ "$1" -le 65535 ]
+}
+valid_publish() {
+	# Require a specific IPv4 bind address and two TCP ports.
+	case "$1" in *[!0-9.:]*|'') return 1;; esac
+	local address host_port container_port octet
+	address=${1%%:*}
+	host_port=${1#*:}; host_port=${host_port%%:*}
+	container_port=${1##*:}
+	[ "$address:$host_port:$container_port" = "$1" ] || return 1
+	valid_port "$host_port" && valid_port "$container_port" || return 1
+	local IFS=.
+	set -- $address
+	[ "$#" = 4 ] && [ "$1.$2.$3.$4" = "$address" ] || return 1
+	for octet in "$@"; do
+		case "$octet" in ''|0?*) return 1;; esac
+		[ "${#octet}" -le 3 ] && [ "$octet" -le 255 ] || return 1
+	done
+}
+write_pull_state() {
+	printf '{"state":"%s","image":"%s"}\n' "$1" "$2" > "$runtime/next"
+	mv -f "$runtime/next" "$runtime/state"
+}
+if [ "${OPENWRT_PANEL_GUARD_ACTIVE:-}" != 1 ]; then
+	case "${1:-}" in create|start|restart) exec /usr/libexec/openwrt-panel-guarded-helper docker "$@";; esac
+fi
+action=${1:-}
+[ "$#" -gt 0 ] && shift
+case "$action" in
+	probe)
+		[ "$#" = 0 ] || invalid
+		cli=false; daemon=false
+		[ ! -x /usr/bin/docker ] || cli=true
+		[ ! -x /usr/bin/dockerd ] || daemon=true
+		printf '{"client":%s,"daemon":%s}\n' "$cli" "$daemon" ;;
+	info)
+		[ "$#" = 0 ] || invalid
+		docker info --format '{"version":{{json .ServerVersion}},"driver":{{json .Driver}},"root":{{json .DockerRootDir}},"arch":{{json .Architecture}},"running":{{.ContainersRunning}},"paused":{{.ContainersPaused}},"stopped":{{.ContainersStopped}},"images":{{.Images}}}' ;;
+	containers)
+		[ "$#" = 0 ] || invalid
+		docker container ls --all --no-trunc --format '{"id":{{json .ID}},"name":{{json .Names}},"image":{{json .Image}},"state":{{json .State}},"status":{{json .Status}},"ports":{{json .Ports}},"networks":{{json .Networks}}}' ;;
+	images)
+		[ "$#" = 0 ] || invalid
+		docker image ls --digests --no-trunc --format '{"id":{{json .ID}},"repository":{{json .Repository}},"tag":{{json .Tag}},"digest":{{json .Digest}},"size":{{json .Size}}}' ;;
+	networks)
+		[ "$#" = 0 ] || invalid
+		docker network ls --no-trunc --format '{"id":{{json .ID}},"name":{{json .Name}},"driver":{{json .Driver}},"scope":{{json .Scope}}}' ;;
+	volumes)
+		[ "$#" = 0 ] || invalid
+		docker volume ls --format '{"name":{{json .Name}},"driver":{{json .Driver}},"scope":{{json .Scope}}}' ;;
+	logs)
+		[ "$#" = 1 ] && valid_id "$1" || invalid
+		# Both output streams belong to the container. Bound even a single very long line.
+		set -o pipefail
+		docker container logs --tail 100 --timestamps "$1" 2>&1 | tail -c 24576 ;;
+	start|stop|restart|remove-container)
+		[ "$#" = 1 ] && valid_id "$1" || invalid
+		case "$action" in
+			remove-container) docker container rm "$1" ;;
+			start|restart)
+				docker container "$action" "$1" >/dev/null
+				# Docker can accept a start even if the entrypoint exits immediately.
+				state=$(docker container inspect --format '{{.State.Status}} {{.State.ExitCode}}' "$1")
+				case "$state" in running\ 0|exited\ 0) echo "$1";; *) echo "Container state: $state" >&2; exit 1;; esac ;;
+			*) docker container "$action" "$1" ;;
+		esac ;;
+	create)
+		[ "$#" = 6 ] || invalid
+		name=$1; image=$2; network=$3; volume=$4; target=$5; publish=$6
+		valid_name "$name" && [ "${image%%:*}" = sha256 ] && valid_id "${image#sha256:}" || invalid
+		set -- container create --pull=never --name "$name"
+		if [ "$network" != '-' ]; then
+			valid_name "$network" && [ "$(docker network inspect --format '{{.Driver}}' "$network")" = bridge ] || invalid
+			set -- "$@" --network "$network"
+		fi
+		if [ "$volume" != '-' ]; then
+			valid_name "$volume" || invalid
+			case "$target" in /|*[!a-zA-Z0-9/_.-]*) invalid;; /*) ;; *) invalid;; esac
+			docker volume inspect --format '{{.Name}}' "$volume" >/dev/null
+			set -- "$@" --mount "type=volume,src=$volume,dst=$target"
+		else
+			[ "$target" = '-' ] || invalid
+		fi
+		if [ "$publish" != '-' ]; then
+			valid_publish "$publish" || invalid
+			set -- "$@" --publish "$publish/tcp"
+		fi
+		docker "$@" -- "$image" ;;
+	pull)
+		[ "$#" = 1 ] && valid_reference "$1" || invalid
+		# RPC requests may time out before an image downloads. Publish one atomic
+		# status file and hold the same lock in the worker after the request returns.
+		mkdir -p "$runtime"
+		exec 9>"$runtime/lock"
+		flock -n 9 || { echo 'pull-busy' >&2; exit 3; }
+		write_pull_state running "$1"
+		(
+			if docker image pull --quiet -- "$1"; then state=done; else state=failed; fi
+			write_pull_state "$state" "$1"
+		) </dev/null >/dev/null 2>&1 & ;;
+	pull-status)
+		[ "$#" = 0 ] || invalid
+		if [ ! -f "$runtime/state" ]; then
+			echo '{"state":"idle"}'
+		else
+			exec 9<"$runtime/lock"
+			if flock -n 9; then
+				sed 's/"state":"running"/"state":"interrupted"/' "$runtime/state"
+			else
+				cat "$runtime/state"
+			fi
+		fi ;;
+	remove-image)
+		[ "$#" = 1 ] && valid_reference "$1" || invalid
+		docker image rm --no-prune -- "$1" ;;
+	create-network|create-volume|remove-volume)
+		[ "$#" = 1 ] && valid_name "$1" || invalid
+		case "$action" in
+			create-network) docker network create --driver bridge "$1" ;;
+			create-volume) docker volume create --driver local "$1" ;;
+			remove-volume) docker volume rm "$1" ;;
+		esac ;;
+	remove-network)
+		[ "$#" = 1 ] && valid_id "$1" || invalid
+		docker network rm "$1" ;;
+	*) invalid ;;
+esac

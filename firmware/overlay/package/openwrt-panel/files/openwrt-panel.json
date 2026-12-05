@@ -1,0 +1,712 @@
+{
+  "openwrt-panel": {
+    "description": "OpenWrt 管理面板",
+    "read": {
+      "ubus": {
+        "panel.services": ["status", "preview", "outcome"],
+        "miniupnpd": ["list"],
+        "service": ["list"],
+        "luci.turboacc": ["getSystemFeatures"],
+        "panel.samba": ["status", "accounts"],
+        "panel.history": ["list", "check"],
+        "panel.overview": ["probe", "cpu", "sensors", "disks", "modem", "vpn", "layout_get"],
+        "panel.prefs": ["get"],
+        "mwan3": ["status"],
+        "luci.diskman": ["get_disk_info", "get_btrfs_info", "get_smart_raw", "check_task"],
+        "session": [
+          "access"
+        ],
+        "uci": [
+          "get",
+          "changes"
+        ],
+        "file": [
+          "exec",
+          "list",
+          "read",
+          "stat"
+        ],
+        "system": [
+          "info",
+          "board"
+        ],
+        "network.interface": [
+          "dump"
+        ],
+        "network.device": [
+          "status"
+        ],
+        "iwinfo": [
+          "devices",
+          "info",
+          "assoclist",
+          "scan",
+          "freqlist",
+          "txpowerlist",
+          "countrylist"
+        ],
+        "rc": [
+          "list"
+        ],
+        "network.wireless": [
+          "status"
+        ],
+        "log": [
+          "read"
+        ],
+        "dhcp": [
+          "ipv6leases"
+        ],
+        "network": [
+          "get_proto_handlers"
+        ]
+      },
+      "file": {
+        "/bin/date +%s": [
+          "exec"
+        ],
+        "/bin/df -kP": [
+          "exec"
+        ],
+        "/bin/df -kP /": [
+          "exec"
+        ],
+        "/bin/df -kP / /tmp": [
+          "exec"
+        ],
+        "/bin/dmesg -r": [
+          "exec"
+        ],
+        "/etc/apk/keys": [
+          "list"
+        ],
+        "/etc/apk/keys/*.pem": [
+          "read"
+        ],
+        "/etc/apk/repositories": [
+          "read"
+        ],
+        "/etc/apk/repositories.d/customfeeds.list": [
+          "read"
+        ],
+        "/etc/apk/repositories.d/distfeeds.list": [
+          "read"
+        ],
+        "/etc/board.json": [
+          "read"
+        ],
+        "/etc/crontabs/root": [
+          "read"
+        ],
+        "/etc/dropbear/authorized_keys": [
+          "read"
+        ],
+        "/etc/init.d": ["list"],
+        "/etc/rc.local": [
+          "read"
+        ],
+        "/etc/sysupgrade.conf": [
+          "read"
+        ],
+        "/proc/[0-9]*/mounts": [
+          "read"
+        ],
+        "/proc/[0-9]*/net/arp": [
+          "read"
+        ],
+        "/proc/[0-9]*/net/ipv6_route": [
+          "read"
+        ],
+        "/proc/[0-9]*/net/nf_conntrack": [
+          "read"
+        ],
+        "/proc/[0-9]*/net/route": [
+          "read"
+        ],
+        "/proc/mounts": [
+          "read"
+        ],
+        "/proc/net/arp": [
+          "read"
+        ],
+        "/proc/net/ipv6_route": [
+          "read"
+        ],
+        "/proc/net/nf_conntrack": [
+          "read"
+        ],
+        "/proc/net/route": [
+          "read"
+        ],
+        "/proc/stat": [
+          "read"
+        ],
+        "/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
+        "/proc/sys/net/netfilter/nf_conntrack_max": ["read"],
+        "/sbin/block": [
+          "list"
+        ],
+        "/sbin/block detect": [
+          "exec"
+        ],
+        "/sbin/block info": [
+          "exec"
+        ],
+        "/sbin/ip -6 neigh show": [
+          "exec"
+        ],
+        "/sbin/ip -j -4 neigh show": [
+          "exec"
+        ],
+        "/sbin/ip -j -4 route show table all": [
+          "exec"
+        ],
+        "/sbin/ip -j -6 neigh show": [
+          "exec"
+        ],
+        "/sbin/ip -j -6 route show table all": [
+          "exec"
+        ],
+        "/sbin/logread -l 1000": [
+          "exec"
+        ],
+        "/sbin/swconfig": [
+          "list"
+        ],
+        "/sbin/swconfig dev switch[0-9] show": [
+          "exec"
+        ],
+        "/sbin/sysupgrade --list-backup": [
+          "exec"
+        ],
+        "/sys/class/leds": [
+          "list"
+        ],
+        "/sys/class/leds/*/trigger": [
+          "read"
+        ],
+        "/sys/class/zram-control": [
+          "list"
+        ],
+        "/sys/devices/*/leds/*/trigger": [
+          "read"
+        ],
+        "/tmp/dhcp.leases": [
+          "read"
+        ],
+        "/tmp/hosts/odhcpd": [
+          "read"
+        ],
+        "/tmp/openwrt-panel-available.json": [
+          "read"
+        ],
+        "/tmp/openwrt-panel-installed.json": [
+          "read"
+        ],
+        "/usr/bin/apk": [
+          "list"
+        ],
+        "/usr/bin/arp-scan": [
+          "list"
+        ],
+        "/usr/bin/top -bn1": [
+          "exec"
+        ],
+        "/usr/libexec/ip-full": [
+          "list"
+        ],
+        "/usr/libexec/ip-tiny": [
+          "list"
+        ],
+        "/usr/libexec/openwrt-panel-apk catalog available": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk catalog installed": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk preview add *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk preview del *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk preview upgrade *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk updates": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-frp-config frpc status": ["exec"],
+        "/usr/libexec/openwrt-panel-frp-config frps status": ["exec"],
+        "/tmp/openwrt-panel-jobs/ro-*/log": ["read"],
+        "/usr/libexec/openwrt-panel-ops show *": ["exec"],
+        "/usr/libexec/openwrt-panel-ops status *": ["exec"],
+        "/etc/internet-detector/up-script.*": ["read"],
+        "/etc/internet-detector/down-script.*": ["read"],
+        "/etc/internet-detector/regular-script.*": ["read"],
+        "/etc/internet-detector/public-ip-script.*": ["read"],
+        "/etc/openwrt-panel/ddns/*-update.sh": ["read"],
+        "/etc/openwrt-panel/ddns/*-ip.sh": ["read"],
+        "/usr/libexec/openwrt-panel-assets info *": ["exec"],
+        "/etc/openwrt-panel/frpc.json": ["read"],
+        "/etc/openwrt-panel/frps.json": ["read"],
+        "/etc/zerotier.conf": ["read"],
+        "/etc/mosdns/config_custom.yaml": ["read"],
+        "/etc/mosdns/rule/whitelist.txt": ["read"],
+        "/etc/mosdns/rule/blocklist.txt": ["read"],
+        "/etc/mosdns/rule/greylist.txt": ["read"],
+        "/etc/mosdns/rule/ddnslist.txt": ["read"],
+        "/etc/mosdns/rule/hosts.txt": ["read"],
+        "/etc/mosdns/rule/redirect.txt": ["read"],
+        "/etc/mosdns/rule/local-ptr.txt": ["read"],
+        "/etc/mosdns/rule/streaming.txt": ["read"],
+        "/etc/sqm/sqm.conf": ["read"],
+        "/usr/lib/sqm/*.qos.help": ["read"],
+        "/usr/libexec/luci-turboacc-status": ["exec"],
+        "/etc/mwan3.user": ["read"],
+        "/etc/lldpd.d/90-panel.conf": ["read"],
+        "/etc/qosify/00-defaults.conf": ["read"],
+        "/etc/netifyd.conf": ["read"],
+        "/etc/netify.d/netify-apps.conf": ["read"],
+        "/etc/banip/banip.allowlist": ["read"],
+        "/etc/banip/banip.blocklist": ["read"],
+        "/etc/banip/banip.custom.feeds": ["read"],
+        "/etc/suricata/suricata.yaml": ["read"],
+        "/etc/suricata/rules/local.rules": ["read"],
+        "/etc/suricata/classification.config": ["read"],
+        "/etc/suricata/reference.config": ["read"],
+        "/etc/suricata/threshold.config": ["read"],
+        "/etc/p0f/p0f.fp": ["read"],
+        "/usr/libexec/openwrt-panel-service console-address *": ["exec"],
+        "/usr/libexec/openwrt-panel-service choices *": ["exec"],
+        "/usr/libexec/openwrt-panel-service sqm-active": ["exec"],
+        "/usr/libexec/openwrt-panel-service source-tools": ["exec"],
+        "/usr/libexec/openwrt-panel-docker probe": ["exec"],
+        "/usr/libexec/openwrt-panel-docker info": ["exec"],
+        "/usr/libexec/openwrt-panel-docker containers": ["exec"],
+        "/usr/libexec/openwrt-panel-docker images": ["exec"],
+        "/usr/libexec/openwrt-panel-docker networks": ["exec"],
+        "/usr/libexec/openwrt-panel-docker volumes": ["exec"],
+        "/usr/libexec/openwrt-panel-docker logs *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker pull-status": ["exec"],
+        "/usr/libexec/openwrt-panel-service p0f-interfaces": ["exec"],
+        "/usr/libexec/openwrt-panel-service suricata-info": ["exec"],
+        "/usr/libexec/openwrt-panel-service wireguard": ["exec"],
+        "/usr/libexec/openwrt-panel-service tailscale": ["exec"],
+        "/usr/libexec/openwrt-panel-service flent-tests": ["exec"],
+        "/usr/libexec/openwrt-panel-diagnose arp *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-diagnose dns *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-diagnose mtr-start *": ["exec"],
+        "/usr/libexec/openwrt-panel-diagnose mtr-status": ["exec"],
+        "/usr/libexec/openwrt-panel-diagnose mtr-stop": ["exec"],
+        "/usr/libexec/openwrt-panel-diagnose ping4 *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-diagnose ping6 *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-diagnose trace4 *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-diagnose trace6 *": [
+          "exec"
+        ],
+        "/usr/sbin/dnsmasq": [
+          "list"
+        ],
+        "/usr/sbin/dnsmasq --version": [
+          "exec"
+        ],
+        "/usr/sbin/dropbear": [
+          "list"
+        ],
+        "/usr/sbin/hostapd": [
+          "list"
+        ],
+        "/usr/sbin/hostapd -v11r": [
+          "exec"
+        ],
+        "/usr/sbin/hostapd -veap": [
+          "exec"
+        ],
+        "/usr/sbin/hostapd -vmesh": [
+          "exec"
+        ],
+        "/usr/sbin/hostapd -vowe": [
+          "exec"
+        ],
+        "/usr/sbin/hostapd -vsae": [
+          "exec"
+        ],
+        "/usr/sbin/hostapd -vsuiteb192": [
+          "exec"
+        ],
+        "/usr/sbin/hostapd -vwep": [
+          "exec"
+        ],
+        "/usr/sbin/hostapd -vwps": [
+          "exec"
+        ],
+        "/usr/sbin/nft": [
+          "list"
+        ],
+        "/usr/sbin/nft --json list ruleset": [
+          "exec"
+        ],
+        "/usr/sbin/odhcpd": [
+          "list"
+        ],
+        "/usr/sbin/uhttpd": [
+          "list"
+        ],
+        "/usr/sbin/wpa_supplicant": [
+          "list"
+        ],
+        "/usr/sbin/wpa_supplicant -v11r": [
+          "exec"
+        ],
+        "/usr/sbin/wpa_supplicant -veap": [
+          "exec"
+        ],
+        "/usr/sbin/wpa_supplicant -vmesh": [
+          "exec"
+        ],
+        "/usr/sbin/wpa_supplicant -vowe": [
+          "exec"
+        ],
+        "/usr/sbin/wpa_supplicant -vsae": [
+          "exec"
+        ],
+        "/usr/sbin/wpa_supplicant -vsuiteb192": [
+          "exec"
+        ],
+        "/usr/sbin/wpa_supplicant -vwep": [
+          "exec"
+        ],
+        "/usr/sbin/wpa_supplicant -vwps": [
+          "exec"
+        ]
+      },
+      "uci": [
+        "hd-idle", "cloudflared", "watchcat", "https-dns-proxy", "ksmbd", "nlbwmon",
+        "samba4", "upnpd", "mosdns", "turboacc", "ecm",
+        "system",
+        "network",
+        "wireless",
+        "dhcp",
+        "firewall",
+        "dropbear",
+        "uhttpd",
+        "fstab",
+        "frpc", "frps", "lucky", "tailscale", "adguardhome", "ttyd",
+        "netifyd", "qosify", "banip", "ddns", "internet-detector", "zerotier", "sqm", "mwan3", "lldpd", "openclash", "homeproxy"
+      ],
+      "cgi-io": [
+        "backup",
+        "download"
+      ]
+    },
+    "write": {
+      "ubus": {
+        "panel.services": ["apply"],
+        "miniupnpd": ["remove"],
+        "panel.samba": ["add", "password", "remove"],
+        "panel.overview": ["layout_set"],
+        "panel.prefs": ["set"],
+        "network.wireless": ["up", "down"],
+        "luci.diskman": ["set_ptable", "part_add", "part_del", "format_device", "mount_device", "umount_device", "eject_disk", "btrfs_create", "btrfs_remove"],
+        "session": [
+          "destroy"
+        ],
+        "uci": [
+          "add",
+          "set",
+          "delete",
+          "order",
+          "revert",
+          "apply",
+          "confirm",
+          "rollback"
+        ],
+        "file": [
+          "exec",
+          "write",
+          "remove"
+        ],
+        "system": [
+          "reboot",
+          "validate_firmware_image"
+        ],
+        "rpc-sys": [
+          "password_set"
+        ],
+        "rc": [
+          "init"
+        ],
+        "network.interface.*": [
+          "up",
+          "down"
+        ],
+        "hostapd.*": [
+          "del_client"
+        ]
+      },
+      "uci": [
+        "hd-idle", "cloudflared", "watchcat", "https-dns-proxy", "ksmbd", "nlbwmon",
+        "samba4", "upnpd", "mosdns", "turboacc", "ecm",
+        "system",
+        "network",
+        "wireless",
+        "dhcp",
+        "firewall",
+        "dropbear",
+        "uhttpd",
+        "fstab",
+        "frpc", "frps", "lucky", "tailscale", "adguardhome", "ttyd",
+        "netifyd", "qosify", "banip", "ddns", "internet-detector", "zerotier", "sqm", "mwan3", "lldpd", "openclash", "homeproxy"
+      ],
+      "file": {
+        "/bin/date -s @[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -HUP [1-9]": [
+          "exec"
+        ],
+        "/bin/kill -HUP [1-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -HUP [1-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -HUP [1-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -HUP [1-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -HUP [1-9][0-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -HUP [1-9][0-9][0-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -KILL [1-9]": [
+          "exec"
+        ],
+        "/bin/kill -KILL [1-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -KILL [1-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -KILL [1-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -KILL [1-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -KILL [1-9][0-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -KILL [1-9][0-9][0-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -TERM [1-9]": [
+          "exec"
+        ],
+        "/bin/kill -TERM [1-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -TERM [1-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -TERM [1-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -TERM [1-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -TERM [1-9][0-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/kill -TERM [1-9][0-9][0-9][0-9][0-9][0-9][0-9]": [
+          "exec"
+        ],
+        "/bin/tar -tzf /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].tar.gz": [
+          "exec"
+        ],
+        "/etc/apk/keys/*.pem": [
+          "write"
+        ],
+        "/etc/apk/repositories": [
+          "write"
+        ],
+        "/etc/apk/repositories.d/customfeeds.list": [
+          "write"
+        ],
+        "/etc/apk/repositories.d/distfeeds.list": [
+          "write"
+        ],
+        "/etc/crontabs/root": [
+          "write"
+        ],
+        "/etc/dropbear/authorized_keys": [
+          "write"
+        ],
+        "/etc/init.d/sysntpd enable": [
+          "exec"
+        ],
+        "/etc/init.d/sysntpd restart": [
+          "exec"
+        ],
+        "/etc/openwrt-panel/wifi/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].pem": [
+          "write"
+        ],
+        "/etc/rc.local": [
+          "write"
+        ],
+        "/etc/sysupgrade.conf": [
+          "write"
+        ],
+        "/sbin/block mount": [
+          "exec"
+        ],
+        "/sbin/firstboot -r -y": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-restore-backup /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].tar.gz": [
+          "exec"
+        ],
+        "/sbin/sysupgrade --test /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "exec"
+        ],
+        "/sbin/sysupgrade -k /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "exec"
+        ],
+        "/sbin/sysupgrade -n /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "exec"
+        ],
+        "/sbin/sysupgrade -u -k /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "exec"
+        ],
+        "/sbin/sysupgrade -u /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "exec"
+        ],
+        "/sbin/sysupgrade /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "exec"
+        ],
+        "/tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].apk": [
+          "write"
+        ],
+        "/tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "write"
+        ],
+        "/tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].tar.gz": [
+          "write"
+        ],
+        "/usr/bin/sha256sum /tmp/openwrt-panel-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].bin": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk apply add *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk apply del *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk apply upgrade *": [
+          "exec"
+        ],
+        "/usr/libexec/openwrt-panel-apk update": [
+          "exec"
+        ],
+        "/tmp/openwrt-panel-jobs/zt-dump/output/zerotier_dump.txt": ["read"],
+        "/tmp/openwrt-panel-jobs/tcp-capture/output/capture.pcap": ["read"],
+        "/tmp/openwrt-panel-input/tcpdump/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/zerotier/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/luci-app-mosdns/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/sqm-scripts/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/mwan3/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/lldpd/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-jobs/ts-cert/output/node.crt": ["read"],
+        "/tmp/openwrt-panel-jobs/ts-cert/output/node.key": ["read"],
+        "/tmp/openwrt-panel-jobs/*/log": ["read"],
+        "/usr/libexec/openwrt-panel-ops run *": ["exec"],
+        "/usr/libexec/openwrt-panel-ops result *": ["exec"],
+        "/usr/libexec/openwrt-panel-ops stop *": ["exec"],
+        "/usr/libexec/openwrt-panel-assets eve *": ["exec"],
+        "/tmp/openwrt-panel-jobs/suri-nfq/output/*.json": ["read"],
+        "/tmp/openwrt-panel-jobs/suri-afpacket/output/*.json": ["read"],
+        "/tmp/openwrt-panel-jobs/flent-batch/output/*.flent.gz": ["read"],
+        "/usr/libexec/openwrt-panel-assets outputs *": ["exec"],
+        "/usr/libexec/openwrt-panel-assets inputs *": ["exec"],
+        "/usr/libexec/openwrt-panel-assets prepare *": ["exec"],
+        "/tmp/openwrt-panel-input/ddns-scripts/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/usr/libexec/openwrt-panel-assets save *": ["exec"],
+        "/tmp/openwrt-panel-input/frpc/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/frpc/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/frps/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/frps/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/qosify/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/qosify/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/netifyd/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/netifyd/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/banip/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/banip/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/suricata/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/suricata/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/p0f/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/p0f/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/iperf3/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/iperf3/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/flent/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/flent/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/wakeonlan/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/wakeonlan/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-input/internet-detector/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]": ["write"],
+        "/tmp/openwrt-panel-input/internet-detector/[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*": ["write"],
+        "/tmp/openwrt-panel-jobs/flent-run/output/*.flent.gz": ["read"],
+        "/tmp/openwrt-panel-jobs/suri-pcap/output/*.json": ["read"],
+        "/tmp/openwrt-panel-jobs/suri-live/output/*.json": ["read"],
+        "/usr/libexec/openwrt-panel-service iperf3 *": ["exec"],
+        "/usr/libexec/openwrt-panel-service flent-ping *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker start *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker stop *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker restart *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker create *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker remove-container *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker pull *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker remove-image *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker create-network *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker remove-network *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker create-volume *": ["exec"],
+        "/usr/libexec/openwrt-panel-docker remove-volume *": ["exec"],
+        "/usr/libexec/openwrt-panel-service wakeonlan *": ["exec"],
+        "/usr/libexec/openwrt-panel-mount /*": [
+          "exec"
+        ],
+        "/usr/sbin/nft reset rules": [
+          "exec"
+        ]
+      },
+      "cgi-io": [
+        "upload"
+      ]
+    }
+  },
+  "openwrt-panel-history": {
+    "description": "OpenWrt configuration history with access to original configuration values",
+    "read": {
+      "ubus": { "panel.history": ["list", "check", "get", "baseline", "export"] },
+      "file": { "/tmp/openwrt-panel-history-export/*.tar.gz": ["read"] },
+      "cgi-io": ["download"]
+    },
+    "write": {
+      "ubus": { "panel.history": ["record", "restore"] },
+      "uci": ["*"]
+    }
+  }
+}

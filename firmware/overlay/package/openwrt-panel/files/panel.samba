@@ -1,0 +1,98 @@
+#!/usr/bin/ucode
+'use strict';
+
+import * as fs from 'fs';
+
+const methods = {
+	status: {}, accounts: {},
+	add: { name: '', password: '' }, password: { name: '', password: '' }, remove: { name: '' }
+};
+
+function reply(data) {
+	print(sprintf('%J', data), '\n');
+	exit(0);
+}
+
+const ksmbd = ARGV[0] == 'ksmbd';
+if (ksmbd) { shift(ARGV); delete methods.status; }
+if (ARGV[0] == 'list') reply(methods);
+const method = ARGV[1];
+if (ARGV[0] != 'call' || !exists(methods, method)) exit(3);
+if (!fs.access(ksmbd ? '/usr/sbin/ksmbd.adduser' : '/usr/sbin/smbd', 'x')) reply({ error: 'missing' });
+
+if (method == 'status') {
+	const conf = '/etc/samba/smb.conf', generated = '/var/etc/smb.conf';
+	const target = fs.realpath(generated);
+	const custom = !!fs.lstat(conf) && fs.readlink(conf) != generated && (!target || fs.realpath(conf) != target);
+	reply({ custom });
+}
+
+// Mutating requests and account lookups see one consistent passdb snapshot.
+const lock = fs.open('/var/lock/openwrt-panel-samba.lock', 'a', 0600);
+if (!lock || !lock.lock(method == 'accounts' ? 's' : 'x')) reply({ error: 'busy' });
+let users = [];
+const kernelDatabase = '/etc/ksmbd/ksmbdpwd.db';
+if (ksmbd) {
+	if (fs.stat(kernelDatabase)) {
+		const records = fs.readfile(kernelDatabase);
+		if (records == null) reply({ error: 'passdb' });
+		for (let line in split(records, '\n')) {
+			const row = match(line, /^([^:]+):/);
+			if (row && lc(row[1]) != 'root' && lc(row[1]) != 'nobody') push(users, row[1]);
+		}
+	}
+} else {
+	const list = fs.popen('/usr/bin/pdbedit -L 2>/dev/null', 'r');
+	if (!list) reply({ error: 'passdb' });
+	const records = list.read('all');
+	if (list.close() != 0) reply({ error: 'passdb' });
+	for (let line in split(records, '\n')) {
+		const row = match(line, /^([^:]+):([0-9]+):/);
+		if (row && int(row[2]) > 0 && int(row[2]) != 65534) push(users, row[1]);
+	}
+}
+if (method == 'accounts') reply({ users: sort(users), canCreateLocal: !!fs.access('/usr/sbin/useradd', 'x') });
+
+const input = json(fs.stdin.read('all')), name = input.name, password = input.password;
+if (type(name) != 'string' || !length(name) || length(name) > 255 ||
+    match(name, /^-|[[:cntrl:]:]/) || lc(name) == 'root' || lc(name) == 'nobody')
+	reply({ error: 'name' });
+if (method != 'remove' && (type(password) != 'string' || !length(password) ||
+    length(password) > (ksmbd ? 128 : 1024) || index(password, chr(0)) >= 0 || (ksmbd ? match(password, /[[:cntrl:]]/) : match(password, /[\r\n]/)))) reply({ error: 'password' });
+
+const existing = filter(users, u => lc(u) == lc(name))[0];
+if (method == 'add') {
+	if (existing) reply({ error: 'exists' });
+	if (!match(name, /^[a-z_][a-z0-9_.-]{0,31}$/)) reply({ error: 'name' });
+	// Reuse a regular login or a locked identity previously created for this share.
+	const local = filter(split(fs.readfile('/etc/passwd'), '\n'), l => index(l, name + ':') == 0)[0];
+	if (local) {
+		const p = split(local, ':');
+		if (int(p[2]) < 1000 || int(p[2]) == 65534 ||
+		    (p[4] != 'Samba file sharing' && (!p[6] || match(p[6], /\/(false|nologin)$/))))
+			reply({ error: 'reserved' });
+	}
+	else {
+		if (!fs.access('/usr/sbin/useradd', 'x')) reply({ error: 'useradd' });
+		if (system(['/usr/sbin/useradd', '-M', '-U', '-d', '/var/empty', '-s', '/bin/false',
+		            '-c', 'Samba file sharing', name]) != 0) reply({ error: 'local' });
+	}
+}
+else if (!existing) reply({ error: 'unknown' });
+
+// Existing account names may contain spaces or apostrophes. Passwords are sent only on stdin.
+const quoted = "'" + replace(existing || name, /'/g, "'\\''") + "'";
+let tool;
+if (ksmbd) {
+	const option = method == 'remove' ? '-d' : method == 'add' ? '-a' : '-u';
+	// A never-started server has no generated smb.conf. Its default guest rules suffice for account creation.
+	const config = fs.stat('/etc/ksmbd/ksmbd.conf') ? '/etc/ksmbd/ksmbd.conf' : '/dev/null';
+	tool = '/usr/sbin/ksmbd.adduser -C ' + config + ' ' + option;
+} else {
+	tool = '/usr/bin/smbpasswd ' + (method == 'remove' ? '-x' : method == 'add' ? '-s -a' : '-s');
+}
+const command = fs.popen(tool + ' ' + quoted + ' >/dev/null 2>&1', 'w');
+if (!command) reply({ error: 'passdb' });
+if (method != 'remove') command.write(password + '\n' + password + '\n');
+if (command.close() != 0) reply({ error: 'passdb' });
+reply({ ok: true });

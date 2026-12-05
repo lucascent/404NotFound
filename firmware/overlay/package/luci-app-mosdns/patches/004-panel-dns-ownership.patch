@@ -1,0 +1,140 @@
+--- a/luci-app-mosdns/root/etc/init.d/mosdns
++++ b/luci-app-mosdns/root/etc/init.d/mosdns
+@@ -12,7 +12,6 @@
+ DUMP_FILE_DEFAULT=/usr/share/mosdns/cache.dump
+ STATS_DUMP_FILE=/etc/mosdns/stats.dump
+ MOSDNS_SCRIPT=/usr/share/mosdns/mosdns.uc
+-REDIRECT_LOCK_FILE=/etc/mosdns/redirect.lock
+ 
+ get_config() {
+ 	config_get enabled $1 enabled 0
+@@ -752,64 +751,8 @@
+ 	procd_add_reload_trigger "mosdns"
+ }
+ 
+-dhcp_setting() {
+-	[ ! -f "$REDIRECT_LOCK_FILE" ] && {
+-		printf "rebind_protection=$(uci -q get dhcp.@dnsmasq[0].rebind_protection)\n"
+-		printf "rebind_localhost=$(uci -q get dhcp.@dnsmasq[0].rebind_localhost)\n"
+-		printf "noresolv=$(uci -q get dhcp.@dnsmasq[0].noresolv)\n"
+-		printf "resolvfile=$(uci -q get dhcp.@dnsmasq[0].resolvfile)\n"
+-		printf "cachesize=$(uci -q get dhcp.@dnsmasq[0].cachesize)\n"
+-	} > $REDIRECT_LOCK_FILE
+-
+-	if [ "${CONF}" = "/var/etc/mosdns.json" ]; then
+-		sed -i "/list server/d" /etc/config/dhcp
+-		uci add_list dhcp.@dnsmasq[0].server="127.0.0.1#$listen_port"
+-		uci set dhcp.@dnsmasq[0].rebind_protection='0'
+-		uci set dhcp.@dnsmasq[0].noresolv="1"
+-		uci set dhcp.@dnsmasq[0].cachesize='0'
+-		uci commit dhcp
+-	else
+-		sed -i "/list server/d" /etc/config/dhcp
+-		uci add_list dhcp.@dnsmasq[0].server="127.0.0.1#$(awk -F'[:" ]+' '/^\s+listen:/{for(i=1;i<=NF;i++){if($i~/^[0-9]+$/){print $i;exit}}}' $CONF)"
+-		uci set dhcp.@dnsmasq[0].rebind_protection='0'
+-		uci set dhcp.@dnsmasq[0].noresolv="1"
+-		uci set dhcp.@dnsmasq[0].cachesize='0'
+-		uci commit dhcp
+-	fi
+-}
+-
+-uci_set_or_del() {
+-	local key="$1"
+-	local val="$2"
+-
+-	if [ -n "$val" ]; then
+-		uci set "$key=$val"
+-	else
+-		uci del "$key"
+-	fi
+-}
+-
+-restore_dhcp_setting() {
+-	if [ -f "$REDIRECT_LOCK_FILE" ]; then
+-		sed -i "/list server/d" /etc/config/dhcp
+-		source "$REDIRECT_LOCK_FILE"
+-
+-		uci_set_or_del dhcp.@dnsmasq[0].rebind_protection "$rebind_protection"
+-		uci_set_or_del dhcp.@dnsmasq[0].resolvfile "$resolvfile"
+-		uci_set_or_del dhcp.@dnsmasq[0].rebind_localhost "$rebind_localhost"
+-		uci_set_or_del dhcp.@dnsmasq[0].noresolv "$noresolv"
+-		uci_set_or_del dhcp.@dnsmasq[0].cachesize "$cachesize"
+-
+-		uci commit dhcp
+-		rm -f "$REDIRECT_LOCK_FILE"
+-	fi
+-}
+-
+-reload_dnsmasq() {
+-	[ "$(/etc/init.d/dnsmasq status)" = "running" ] && /etc/init.d/dnsmasq reload
+-}
+-
+ reload_service() {
++	[ "$(uci -q get mosdns.config.enabled)" != 1 ] || /usr/libexec/openwrt-panel-dns guard mosdns || return 1
+ 	stop
+ 	sleep 1
+ 	start
+@@ -829,7 +772,8 @@
+ start_service() {
+ 	config_load "mosdns"
+ 	config_foreach get_config "mosdns"
+-	[ $enabled -ne 1 ] && return 1
++	[ "$enabled" = 1 ] || return 0
++	PANEL_DNS_TOKEN="$(/usr/libexec/openwrt-panel-dns prepare mosdns "$$")" || exit 1
+ 	delcron ; setcron
+ 
+ 	rm -rf /tmp/log/mosdns*
+@@ -847,19 +791,6 @@
+ 	procd_set_param stderr 1
+ 	procd_set_param respawn
+ 	procd_close_instance mosdns
+-
+-	[ "$redirect" -ne 1 ] && restore_dhcp_setting
+-	[ "$redirect" -eq 1 ] && dhcp_setting
+-	reload_dnsmasq
+-
+-	# dns hijack
+-	if [ "$local_dns_redirect" -eq 1 ] && [ -f "/sbin/fw4" ]; then
+-		! nft --check list table inet mosdns > "/dev/null" 2>&1 || \
+-			nft delete table inet mosdns
+-		nft add table inet mosdns
+-		nft add chain inet mosdns prerouting "{ type nat hook prerouting priority -95; policy accept; }"
+-		nft add rule inet mosdns prerouting "meta nfproto { ipv4, ipv6 } udp dport 53 counter redirect to :$listen_port comment \"DNS HIJACK\""
+-	fi
+ 
+ 	# Update Adlist
+ 	update_list=0
+@@ -882,12 +813,31 @@
+ 	[ "$update_list" -eq 1 ] && $MOSDNS_SCRIPT update_adlist &
+ }
+ 
++service_started() {
++	[ -n "$PANEL_DNS_TOKEN" ] || return 0
++	if ! /usr/libexec/openwrt-panel-dns activate mosdns "$PANEL_DNS_TOKEN"; then
++		[ "$(/usr/libexec/openwrt-panel-dns abort mosdns "$PANEL_DNS_TOKEN")" = stop ] || return 1
++		stop_service
++		procd_kill mosdns mosdns
++		return 1
++	fi
++	# dns hijack
++	if [ "$local_dns_redirect" -eq 1 ] && [ -f "/sbin/fw4" ]; then
++		listen_port="$(/usr/libexec/openwrt-panel-dns port mosdns "$PANEL_DNS_TOKEN")" || return 1
++		! nft --check list table inet mosdns > "/dev/null" 2>&1 || \
++			nft delete table inet mosdns
++		nft add table inet mosdns
++		nft add chain inet mosdns prerouting "{ type nat hook prerouting priority -95; policy accept; }"
++		nft add rule inet mosdns prerouting "meta nfproto { ipv4, ipv6 } udp dport 53 counter redirect to :$listen_port comment \"DNS HIJACK\""
++	fi
++
++}
++
+ stop_service() {
+ 	config_load "mosdns"
+ 	config_foreach get_config "mosdns"
+-	[ "$enabled" -eq "0" ] && restore_dhcp_setting
++	/usr/libexec/openwrt-panel-dns release mosdns || exit 1
+ 	! nft --check list table inet mosdns > "/dev/null" 2>&1 || \
+ 		nft delete table inet mosdns
+-	reload_dnsmasq
+ 	delcron
+ }

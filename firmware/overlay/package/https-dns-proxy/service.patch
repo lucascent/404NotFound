@@ -1,0 +1,192 @@
+--- a/https-dns-proxy.init
++++ b/https-dns-proxy.init
+@@ -318,17 +318,15 @@
+ 	append_cnt  "$cfg" 'verbosity'          '-v' "$global_verbosity"
+ 	append_parm "$cfg" 'source_addr'        '-S' "$global_source_addr"
+ 
++	# Firewall ports follow the configured dnsmasq selection independently of
++	# the resolver list, which is now projected by openwrt-panel-dns.
+ 	if [ "$dnsmasq_config_update" = '*' ]; then
+-		config_load 'dhcp'
+-		config_foreach dnsmasq_doh_server 'dnsmasq' 'add' "${listen_addr}" "${listen_port}"
+-		config_foreach dnsmasq_instance_append_force_dns_port 'dnsmasq'
+-	elif is_alnum "$dnsmasq_config_update"; then
+-		config_load 'dhcp'
++		config_load dhcp
++		config_foreach dnsmasq_instance_append_force_dns_port dnsmasq
++	elif [ -n "$dnsmasq_config_update" ] && [ "$dnsmasq_config_update" != '-' ]; then
++		config_load dhcp
+ 		for i in $dnsmasq_config_update; do
+-			dnsmasq_doh_server "@dnsmasq[$i]" 'add' "${listen_addr}" "${listen_port}" || \
+-				dnsmasq_doh_server "${i}" 'add' "${listen_addr}" "${listen_port}"
+-			dnsmasq_instance_append_force_dns_port "@dnsmasq[$i]" || \
+-				dnsmasq_instance_append_force_dns_port "${i}"
++			dnsmasq_instance_append_force_dns_port "@dnsmasq[$i]" || dnsmasq_instance_append_force_dns_port "$i"
+ 		done
+ 	fi
+ 
+@@ -395,29 +393,10 @@
+ 
+ 	output "Starting $serviceName instances ${param:+${param} }"
+ 	load_package_config "$param"
+-	dhcp_backup 'create'
++	PANEL_DNS_TOKEN="$(/usr/libexec/openwrt-panel-dns prepare https-dns-proxy "$$")" || exit 1
+ 	config_load "$packageName"
+ 	config_foreach start_instance "$packageName" "$param"
+-	output "\\n"
+-	if uci_changes 'dhcp'; then
+-		output "Updating dnsmasq config "
+-		if uci_commit 'dhcp'; then
+-			output_okn
+-			param='on_config_update'
+-		else
+-			output_failn
+-		fi
+-	fi
+-	case "$param" in
+-		on_boot|on_config_update|on_hotplug)
+-			output "Restarting dnsmasq ${param:+${param} }"
+-			if dnsmasq_restart; then
+-				output_okn
+-			else
+-				output_failn
+-			fi
+-		;;
+-	esac
++	output "\n"
+ 	if [ -n "$notrack_dns" ] && [ -n "$notrack_ports" ]; then
+ 		output "Updating notrack rules "
+ 		if notrack_nft update "$notrack_ports"; then
+@@ -439,11 +418,7 @@
+ 	local _error=
+ 	output "Stopping $serviceName ${param:+${param} }"
+ 	load_package_config "$param"
+-	dhcp_backup 'restore'
+-	if uci_changes 'dhcp'; then
+-		uci_commit 'dhcp'
+-		dnsmasq_restart || _error=1
+-	fi
++	/usr/libexec/openwrt-panel-dns release https-dns-proxy || exit 1
+ 	notrack_nft remove || _error=1
+ # shellcheck disable=SC2015
+ 	[ -z "$_error" ] && output_okn || output_failn
+@@ -477,7 +452,17 @@
+ # 0 return so a falsy test doesn't become the exit code of start/reload/restart —
+ # force_dns/notrack_dns are empty in this scope, so without this restart exits 1
+ # even on a successful start. See issue #11.
+-service_started() { { [ -n "$force_dns" ] || [ -n "$notrack_dns" ]; } && procd_set_config_changed firewall; return 0; }
++service_started() {
++	if [ -n "$PANEL_DNS_TOKEN" ] && ! /usr/libexec/openwrt-panel-dns activate https-dns-proxy "$PANEL_DNS_TOKEN"; then
++		[ "$(/usr/libexec/openwrt-panel-dns abort https-dns-proxy "$PANEL_DNS_TOKEN")" = stop ] || return 1
++		procd_kill https-dns-proxy
++		notrack_nft remove
++		procd_set_config_changed firewall
++		return 1
++	fi
++	{ [ -n "$force_dns" ] || [ -n "$notrack_dns" ]; } && procd_set_config_changed firewall
++	return 0
++}
+ service_stopped() { { [ -n "$force_dns" ] || [ -n "$notrack_dns" ]; } && procd_set_config_changed firewall; return 0; }
+ restart() { reload "$@"; }
+ 
+@@ -489,100 +474,3 @@
+ 	str_contains_word "$force_dns_port" "$instance_port" || force_dns_port="${force_dns_port:+${force_dns_port} }${instance_port}"
+ }
+ 
+-dnsmasq_doh_server() {
+-	local cfg="$1" param="$2" address="${3:-127.0.0.1}" port="$4" i
+-	[ "$(uci_get 'dhcp' "$cfg")" = "dnsmasq" ] || return 1
+-	case "$param" in
+-		add)
+-			if [ -n "$force_dns" ]; then
+-				for i in $canaryDomains; do
+-					uci_add_list_if_new 'dhcp' "$cfg" 'server' "/${i}/"
+-				done
+-			fi
+-			case $address in
+-				0.0.0.0|::ffff:0.0.0.0) address='127.0.0.1';;
+-				::) address='::1';;
+-			esac
+-			uci_add_list_if_new 'dhcp' "$cfg" 'server' "${address}#${port}"
+-			uci_add_list_if_new 'dhcp' "$cfg" 'doh_server' "${address}#${port}"
+-		;;
+-		remove)
+-			for i in $(uci_get 'dhcp' "$cfg" 'doh_server'); do
+-				uci_remove_list 'dhcp' "$cfg" 'server' "$i"
+-				uci_remove_list 'dhcp' "$cfg" 'doh_server' "$i"
+-			done
+-			for i in $canaryDomains; do
+-				uci_remove_list 'dhcp' "$cfg" 'server' "/${i}/"
+-				uci_remove_list 'dhcp' "$cfg" 'doh_server' "/${i}/"
+-			done
+-		;;
+-	esac
+-}
+-
+-dhcp_backup() {
+-	_dnsmasq_create_server_backup() {
+-		local cfg="$1" i
+-		[ "$(uci_get 'dhcp' "$cfg")" = "dnsmasq" ] || return 1
+-	#	uci_remove 'dhcp' "$cfg" 'doh_server' # this removes outdated doh_server entries, but causes unnecessary dnsmasq restarts
+-		if [ -z "$(uci_get 'dhcp' "$cfg" 'doh_backup_noresolv')" ]; then
+-			if [ -z "$(uci_get 'dhcp' "$cfg" 'noresolv')" ]; then
+-				uci_set 'dhcp' "$cfg" 'doh_backup_noresolv' '-1'
+-			else
+-				uci_set 'dhcp' "$cfg" 'doh_backup_noresolv' "$(uci_get 'dhcp' "$cfg" noresolv)"
+-			fi
+-			uci_set 'dhcp' "$cfg" 'noresolv' 1
+-		fi
+-		if [ -z "$(uci_get 'dhcp' "$cfg" 'doh_backup_server')" ]; then
+-			if [ -z "$(uci_get 'dhcp' "$cfg" 'server')" ]; then
+-				uci_add_list 'dhcp' "$cfg" 'doh_backup_server' ""
+-			fi
+-			for i in $(uci_get 'dhcp' "$cfg" 'server'); do
+-				uci_add_list 'dhcp' "$cfg" 'doh_backup_server' "$i"
+-				if [ "$i" = "$(echo "$i" | tr -d /\#)" ]; then
+-					uci_remove_list 'dhcp' "$cfg" 'server' "$i"
+-				fi
+-			done
+-		fi
+-		return 0
+-	}
+-# shellcheck disable=SC2317
+-	_dnsmasq_restore_server_backup() {
+-		local cfg="$1" i
+-		[ "$(uci_get 'dhcp' "$cfg")" = "dnsmasq" ] || return 0
+-		if [ -n "$(uci_get 'dhcp' "$cfg" 'doh_backup_noresolv')" ]; then
+-			if [ "$(uci_get 'dhcp' "$cfg" 'doh_backup_noresolv')" = "-1" ]; then
+-				uci_remove 'dhcp' "$cfg" 'noresolv'
+-			else
+-				uci_set 'dhcp' "$cfg" 'noresolv' "$(uci_get 'dhcp' "$cfg" 'doh_backup_noresolv')"
+-			fi
+-			uci_remove 'dhcp' "$cfg" 'doh_backup_noresolv'
+-		fi
+-		if uci_get 'dhcp' "$cfg" 'doh_backup_server' >/dev/null 2>&1; then
+-			dnsmasq_doh_server "$cfg" 'remove'
+-			for i in $(uci_get 'dhcp' "$cfg" 'doh_backup_server'); do
+-				uci_add_list_if_new 'dhcp' "$cfg" 'server' "$i"
+-			done
+-			uci_remove 'dhcp' "$cfg" 'doh_backup_server'
+-		fi
+-	}
+-	local i
+-	config_load 'dhcp'
+-	case "$1" in
+-		create)
+-			if [ "$dnsmasq_config_update" = "*" ]; then
+-				config_foreach _dnsmasq_create_server_backup 'dnsmasq'
+-			elif [ -n "$dnsmasq_config_update" ]; then
+-				for i in $dnsmasq_config_update; do
+-					if [ -n "$(uci_get 'dhcp' "@dnsmasq[$i]")" ]; then
+-						_dnsmasq_create_server_backup "@dnsmasq[$i]"
+-					elif [ -n "$(uci_get 'dhcp' "$i")" ]; then
+-						_dnsmasq_create_server_backup "$i"
+-					fi
+-				done
+-			fi
+-			;;
+-		restore)
+-			config_foreach _dnsmasq_restore_server_backup 'dnsmasq'
+-			;;
+-	esac
+-}

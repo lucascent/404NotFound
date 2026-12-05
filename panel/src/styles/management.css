@@ -1,0 +1,530 @@
+.wide-tools {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+/* A Segmented off the tiles, on the wallpaper: the same glass capsule and chips as page tabs. */
+.segmented--float { display: inline-block; vertical-align: top; }
+.segmented--float .segmented { gap: 4px; padding: 5px; background: none; box-shadow: none; }
+.segmented--float .segmented button { padding: 0 13px; font-size: 12.5px; font-weight: 500; }
+.service-link { color: rgb(var(--link)); font-weight: 500; text-decoration: none; transition: color var(--t-fast) var(--ease); }
+.service-link--go {
+  color: rgb(var(--ink));
+  font-weight: 600;
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+.service-link--go svg {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  fill: none;
+  stroke: rgb(var(--link));
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .55;
+  transition: transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+@media (hover: hover) {
+  .service-link:hover { color: rgb(var(--link)); }
+  .service-link--go:hover svg { opacity: 1; transform: translateX(3px); }
+}
+.service-link:active { opacity: .7; }
+a.sbtn { text-decoration: none; }
+.port-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 10px;
+}
+.port-grid .card,
+.card-heading,
+.badges,
+.switch-label,
+.rule-line,
+.choice-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.port-grid .card {
+  align-items: flex-start;
+  flex-direction: column;
+}
+.card h3,
+.card-heading b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.card p,
+.card small,
+.rule-line small {
+  color: rgb(var(--ink-2));
+}
+.card p {
+  margin: 9px 0;
+}
+.card .toolbar {
+  margin: 10px 0 0;
+}
+/* In a card (block flow) `.rows { margin-top: auto }` resolves to 0, so the first hairline would
+   sit on the status pill or text above it. */
+.card > .rows {
+  margin-top: 12px;
+}
+.card[data-disabled] {
+  opacity: 0.65;
+}
+.card-heading,
+.badges,
+.rule-description {
+  flex-wrap: wrap;
+}
+.badges {
+  margin: 0 0 12px;
+}
+.rule-line {
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 7px 2px;
+  border-top: 1px solid rgb(var(--well-edge) / var(--well-edge-a));
+}
+.rule-line small {
+  display: block;
+}
+.rule-description {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.switch-label {
+  color: rgb(var(--ink-2));
+  font-size: 13px;
+}
+/* Multi-choice: each option is a pill holding its checkbox. A chosen pill takes a tint of
+   the accent, and a sheen crosses it once as it is chosen (a transition, so pills that start
+   chosen don't flash on load). */
+.choice-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+}
+.choice-grid label {
+  position: relative;
+  gap: 9px;
+  min-height: 38px;
+  padding: 0 15px 0 9px;
+  border-radius: var(--r-pill);
+  background: rgb(var(--well) / calc(var(--well-a) * .8));
+  box-shadow: inset 0 0 0 1px rgb(var(--hairline)), 0 1px 2px rgb(var(--sh) / .06);
+  font-size: 14px;
+  color: rgb(var(--ink-2));
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    background-color var(--t) var(--ease),
+    box-shadow var(--t) var(--ease),
+    color var(--t) var(--ease),
+    translate var(--t) var(--spring),
+    scale var(--t) var(--spring);
+}
+.choice-grid label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .34) 50%, transparent 62%) no-repeat;
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  mix-blend-mode: soft-light;
+}
+.choice-grid label:has(:checked)::after {
+  background-position: 0 0;
+  transition: background-position .75s var(--ease) .08s;
+}
+@media (hover: hover) {
+  .choice-grid label:hover { background: rgb(var(--well) / var(--well-hover-a)); color: rgb(var(--ink)); translate: 0 -1px; }
+}
+.choice-grid label:active { scale: .96; translate: 0 0; transition-duration: .1s; }
+.choice-grid label:has(:checked) {
+  color: rgb(var(--ink));
+  background: rgb(var(--accent) / .14);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--accent) / .45),
+    0 6px 16px -8px rgb(var(--accent-deep) / .6);
+}
+.choice-grid label:has(:disabled) { opacity: .5; cursor: default; translate: none; scale: none; }
+/* The focus ring goes round the whole pill. */
+.choice-grid input:focus-visible { outline: none; }
+.choice-grid label:has(:focus-visible) { outline: 2px solid rgb(var(--link)); outline-offset: 2px; }
+/* Channel analysis: drawn at the tile's real pixel width, so type stays 11–12px at any size. */
+.channel-chart {
+  position: relative;
+  width: 100%;
+  border-radius: 12px;
+  touch-action: pan-y;
+  font-variant-numeric: tabular-nums;
+}
+.channel-chart svg { display: block; overflow: visible; }
+.channel-chart__axis { fill: rgb(var(--ink-3)); font-size: 11.5px; }
+.channel-chart__axis[data-own] { fill: rgb(var(--link)); font-weight: 600; }
+.channel-chart__grid { stroke: rgb(var(--hairline)); stroke-dasharray: 2 4; }
+.channel-chart__base, .channel-chart__tick { stroke: rgb(var(--ink-3) / .45); }
+.channel-chart__break { fill: none; stroke: rgb(var(--ink-3)); stroke-linecap: round; }
+.channel-own rect { fill: rgb(var(--link) / .1); }
+.channel-own line { stroke: rgb(var(--link)); stroke-width: 1.5; }
+.channel-own text { fill: rgb(var(--link)); font-size: 11.5px; font-weight: 600; }
+.channel-arc path {
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: channel-rise .6s var(--ease) both;
+  transition: stroke-width var(--t) var(--ease);
+}
+.channel-arc[data-on] path { stroke-width: 2.5; }
+.channel-tag text { fill: rgb(var(--ink-2)); font-size: 11.5px; font-weight: 500; }
+.channel-arc, .channel-tag { transition: opacity var(--t) var(--ease); }
+.channel-chart[data-active] :is(.channel-arc, .channel-tag):not([data-on]) { opacity: .28; }
+.channel-chart[data-active] .channel-tag[data-on] { opacity: 0; }
+@keyframes channel-rise { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .channel-arc path { animation: none; } }
+.channel-chart__note {
+  position: absolute;
+  inset: 30px 10px 26px 42px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: rgb(var(--ink-3));
+  font-size: 13.5px;
+  pointer-events: none;
+}
+.channel-chart__tip {
+  position: absolute;
+  translate: -50% -100%;
+  height: 26px;
+  padding: 0 11px;
+  pointer-events: none;
+  background: rgb(var(--well) / var(--well-focus-a));
+  box-shadow: 0 2px 10px -2px rgb(var(--sh) / .28), inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a));
+}
+.channel-chart__tip b { color: rgb(var(--ink)); font-weight: 600; }
+.command {
+  display: block;
+  max-width: min(42vw, 520px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.wrap,
+.card p {
+  overflow-wrap: anywhere;
+}
+.upload-field {
+  position: relative;
+  max-width: 100%;
+  cursor: pointer;
+}
+.upload-field > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.upload-field:focus-within:has(input:focus-visible) { outline: 2px solid rgb(var(--link)); outline-offset: 2px; }
+.upload-field[data-over] { background: rgb(var(--well) / var(--well-focus-a)); box-shadow: inset 0 0 0 1.5px rgb(var(--link) / .7); }
+.upload-field[aria-disabled] { opacity: .45; cursor: not-allowed; transform: none; }
+.upload-zone {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 188px;
+  padding: 28px 20px;
+  border: 1.5px dashed rgb(var(--ink-2) / .3);
+  border-radius: 18px;
+  background: rgb(var(--well) / calc(var(--well-a) * .6));
+  color: rgb(var(--ink-2));
+  text-align: center;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.upload-zone__icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: 16px;
+  color: rgb(var(--link));
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a));
+  transition: transform var(--t-fast) var(--ease);
+}
+.upload-zone b { color: rgb(var(--ink)); font-size: 15px; font-weight: 600; letter-spacing: .02em; }
+.upload-zone small { max-width: 420px; font-size: 13px; line-height: 1.5; }
+@media (hover: hover) {
+  .upload-zone:not([aria-disabled]):hover { background: rgb(var(--well) / var(--well-a)); border-color: rgb(var(--link) / .5); }
+  .upload-zone:not([aria-disabled]):hover .upload-zone__icon { transform: translateY(-2px); }
+}
+.upload-zone[data-over] { border-style: solid; border-color: rgb(var(--link) / .75); box-shadow: none; }
+.upload-zone[data-over] .upload-zone__icon { transform: translateY(-3px) scale(1.06); }
+.upload-zone + * { margin-top: 16px; }
+.strength {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0;
+  max-width: 220px;
+}
+.strength i {
+  flex: 1;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: rgb(var(--well) / var(--well-a));
+}
+.strength i[data-on] {
+  background: rgb(var(--link));
+}
+.dialog__body .segmented {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  border-radius: 16px;
+  margin-bottom: 12px;
+}
+.logview .err {
+  color: rgb(var(--danger));
+}
+.logview .warn {
+  font-weight: 650;
+}
+.dtable .select .input {
+  min-width: 82px;
+  max-width: 180px;
+}
+.bento > .loading,
+.bento > .read-error {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .port-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rule-line {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 560px) {
+  .command { white-space: normal; overflow-wrap: anywhere; max-width: none; }
+  .dtable[data-stack] .select .input { min-width: 0; }
+}
+
+/* Docker engine overview (#/docker). The engine card leads with its version and state; the
+   containers card counts containers by state over a split bar, then links to the other pages. */
+.engine-hero { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.engine-hero__main { min-width: 0; }
+.engine-hero__label { font-size: 11.5px; font-weight: 600; letter-spacing: .24em; color: rgb(var(--ink-3)); }
+.engine-hero .hero-num { margin: 6px 0 0; }
+.engine-hero__note { margin-top: 6px; font-size: 12.5px; color: rgb(var(--ink-3)); }
+.engine-hero > .status { flex: none; margin-top: 2px; }
+/* The rows follow the hero directly, even when the card is stretched beside a taller one. */
+.engine-hero + .rows { margin-top: 0; }
+.rows dt small { margin-left: 6px; font-size: 12px; color: rgb(var(--ink-3)); }
+.rows dd .mono { font-size: 12.5px; }
+
+.engine-boot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0 0;
+  border-top: 1px solid rgb(var(--hairline));
+}
+.engine-boot__label { font-size: 13.5px; color: rgb(var(--ink-2)); }
+.engine-boot__hint { margin-top: 2px; font-size: 12.5px; color: rgb(var(--ink-3)); }
+.engine-boot .switch { flex: none; }
+.engine-boot .switch > span:empty { display: none; }
+.engine-boot + .read-error, .rows + .read-error { margin-top: 14px; }
+/* Re-opens the first-visit notice: a quiet text link at the end of the engine's buttons. */
+.engine-notice {
+  margin-left: auto;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--ink-3));
+  cursor: pointer;
+}
+.engine-notice:hover { color: rgb(var(--ink-2)); text-decoration: underline; text-underline-offset: 3px; }
+
+.docker-notice { display: grid; gap: 10px; line-height: 1.65; color: rgb(var(--ink-2)); }
+.docker-notice ul { display: grid; gap: 6px; margin: 0; padding-left: 1.2em; }
+.docker-notice li::marker { color: rgb(var(--ink-3)); }
+.docker-notice b { font-weight: 600; color: rgb(var(--ink)); }
+.docker-notice__never {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 13.5px;
+  color: rgb(var(--ink-2));
+  cursor: pointer;
+}
+.docker-notice__wait { font-variant-numeric: tabular-nums; }
+/* Alone in the footer it is the answer, not a side action: keep it on the right. */
+.dialog__foot .sbtn.docker-notice__ok:first-child { margin-right: 0; }
+/* On a phone the agreed labels don't fit side by side: stack them, going back on top. */
+@media (max-width: 560px) {
+  .dialog:has(.docker-notice__never) .dialog__foot { flex-direction: column-reverse; }
+  .dialog:has(.docker-notice__never) .dialog__foot .sbtn { flex: none; width: 100%; }
+}
+
+/* Beside a taller engine card the counts grow to take up the difference, label at the top and
+   number at the foot, so the links below still line up with the engine card's buttons. */
+.engine-stats { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.engine-stat {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  padding: 12px 14px 11px;
+  border-radius: 16px;
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a));
+}
+.engine-stat__label { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: rgb(var(--ink-2)); white-space: nowrap; }
+.engine-stat__label i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: rgb(52 199 89); box-shadow: 0 0 0 3px rgb(52 199 89 / .2); }
+.engine-stat[data-zero] .engine-stat__label i { background: rgb(var(--ink-3)); box-shadow: none; }
+.engine-stat__num { font: 300 30px/1.1 var(--font-card); font-variant-numeric: tabular-nums; color: rgb(var(--ink)); }
+.engine-stat[data-zero] .engine-stat__num { color: rgb(var(--ink-3)); }
+
+.engine-split {
+  display: flex;
+  height: 6px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: rgb(var(--ink) / .1);
+  box-shadow: inset 0 1px 2px rgb(var(--sh) / .15);
+}
+.engine-split i { display: block; height: 100%; transition: width .8s var(--ease); }
+.engine-split [data-kind="running"] { background: linear-gradient(90deg, rgb(var(--accent-glow)), rgb(var(--accent))); }
+.engine-split [data-kind="paused"] { background: rgb(var(--ink-3) / .55); }
+
+.engine-links { display: grid; padding-top: 18px; }
+.engine-links a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid rgb(var(--hairline));
+  font-size: 13.5px;
+  color: rgb(var(--ink-2));
+  text-decoration: none;
+  transition: color var(--t-fast) var(--ease);
+}
+.engine-links a > span { flex: 1; }
+.engine-links b { font-weight: 500; font-variant-numeric: tabular-nums; color: rgb(var(--ink)); }
+.engine-links svg { flex: none; color: rgb(var(--ink-3)); transition: transform var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+@media (hover: hover) {
+  .engine-links a:hover { color: rgb(var(--link)); }
+  .engine-links a:hover svg { color: rgb(var(--link)); transform: translateX(3px); }
+}
+.engine-links a:active { opacity: .7; }
+@media (pointer: coarse) {
+  .engine-links a { min-height: 44px; }
+}
+@media (max-width: 380px) {
+  .engine-stat { padding-inline: 12px; }
+  .engine-stat__num { font-size: 26px; }
+}
+
+/* Structured (YAML/JSON) config editor, services/NativeSettings.jsx. Nested objects and lists are
+   cards that fold; the delete action sits in the card's header, plain list values are a numbered
+   list, and each level ends with its own compact add row. */
+.native-inline { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 460px; }
+.native-inline > :is(.input, .input-action, .select) { flex: 1; min-width: 0; }
+.native-inline > .switch { margin-right: auto; }
+.native-group { position: relative; margin: 10px 0; }
+.native-tree > .native-group:first-child { margin-top: 4px; }
+.native-group > details {
+  border-radius: 16px;
+  background: rgb(var(--well) / calc(var(--well-a) * .55));
+  box-shadow: inset 0 0 0 1px rgb(var(--hairline));
+}
+.native-group > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 56px 0 16px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 16px;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.native-group > details > summary::-webkit-details-marker { display: none; }
+.native-group > details > summary svg { flex: none; color: rgb(var(--ink-2)); transition: rotate var(--t) var(--ease); }
+.native-group > details[open] > summary svg { rotate: 90deg; }
+.native-group > details > summary b { font-size: 14.5px; font-weight: 600; color: rgb(var(--ink)); white-space: nowrap; }
+.native-group__meta {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  color: rgb(var(--ink-2));
+  background: rgb(var(--well) / var(--well-a));
+}
+.native-group__preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: rgb(var(--ink-3)); }
+.native-group > details[open] .native-group__preview { visibility: hidden; }
+@media (hover: hover) {
+  .native-group > details > summary:hover { background: rgb(var(--well) / calc(var(--well-a) * .5)); }
+}
+.native-group > details > summary:focus-visible { outline: 2px solid rgb(var(--link)); outline-offset: 2px; }
+.native-group__remove { position: absolute; top: 9px; right: 9px; }
+@media (hover: hover) {
+  .native-group__remove[data-danger]:hover,
+  .native-tree .native-inline > .icon-btn[data-danger]:hover,
+  .native-item > .icon-btn[data-danger]:hover { color: rgb(var(--danger)); background: rgb(var(--danger-bg)); }
+}
+.native-tree--nested { padding: 0 16px 14px; border-top: 1px solid rgb(var(--hairline)); }
+@media (min-width: 861px) {
+  .native-tree--nested > .frow { grid-template-columns: minmax(0, 180px) minmax(0, 1fr); }
+}
+.native-tree--nested > .frow:first-child { padding-top: 14px; }
+.native-item { display: flex; align-items: center; gap: 10px; max-width: 520px; padding: 6px 0; }
+.native-tree--nested > .native-item:first-child { padding-top: 14px; }
+.native-item > :is(.input, .input-action) { flex: 1; min-width: 0; max-width: none; }
+.native-item > .switch { margin-right: auto; }
+.native-item__index {
+  flex: none;
+  width: 24px;
+  font: 12.5px var(--font-mono);
+  color: rgb(var(--ink-3));
+  text-align: right;
+}
+.native-empty { padding: 14px 0 2px; font-size: 13px; color: rgb(var(--ink-3)); }
+.native-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px dashed rgb(var(--hairline));
+}
+.native-tree:not(.native-tree--nested) > .native-add { margin-top: 10px; }
+.native-add > .input { flex: 1 1 200px; max-width: 260px; }
+.native-add > .select { flex: 0 1 132px; width: 132px; }
+.native-tree--nested > .native-item + .native-add,
+.native-tree--nested > .native-empty + .native-add { border-top-style: none; padding-top: 8px; }
+@media (max-width: 640px) {
+  .native-add > .input { flex-basis: 100%; max-width: none; }
+  .native-tree--nested { padding-inline: 12px; }
+}
+.guard-issues { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.guard-issues li { overflow-wrap: anywhere; }
+.guard-issues p { margin: .35rem 0; }
+.guard-issues .sbtn { margin-top: .35rem; }

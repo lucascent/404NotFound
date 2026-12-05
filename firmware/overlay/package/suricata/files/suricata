@@ -1,0 +1,5 @@
+#!/bin/sh
+# OpenWrt recreates /var on boot. CLI and panel jobs can start the engine
+# directly, before a service has created its log or command-socket directory.
+mkdir -p /var/log/suricata /var/run/suricata || exit 1
+exec /usr/libexec/suricata "$@"

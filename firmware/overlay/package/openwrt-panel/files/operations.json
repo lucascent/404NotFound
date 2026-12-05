@@ -1,0 +1,4161 @@
+{
+  "iperf-client": {
+    "package": "iperf3",
+    "program": "iperf3",
+    "args": [],
+    "fields": [
+      {
+        "key": "host",
+        "flag": "--client",
+        "type": "host",
+        "required": true
+      },
+      {
+        "key": "protocol",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "--udp",
+          "--sctp"
+        ],
+        "literal": true
+      },
+      {
+        "key": "port",
+        "flag": "--port",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "bind",
+        "flag": "--bind",
+        "type": "host"
+      },
+      {
+        "key": "interface",
+        "flag": "--bind-dev",
+        "type": "device",
+        "required": false
+      },
+      {
+        "key": "family",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "--version4",
+          "--version6"
+        ],
+        "literal": true
+      },
+      {
+        "key": "interval",
+        "flag": "--interval",
+        "type": "number",
+        "min": 0,
+        "max": 3600
+      },
+      {
+        "key": "format",
+        "flag": "--format",
+        "type": "choice",
+        "choices": [
+          "k",
+          "m",
+          "g",
+          "t",
+          "K",
+          "M",
+          "G",
+          "T"
+        ]
+      },
+      {
+        "key": "verbose",
+        "flag": "--verbose",
+        "type": "switch"
+      },
+      {
+        "key": "json",
+        "flag": "--json",
+        "type": "switch"
+      },
+      {
+        "key": "stream",
+        "flag": "--json-stream",
+        "type": "switch"
+      },
+      {
+        "key": "full",
+        "flag": "--json-stream-full-output",
+        "type": "switch"
+      },
+      {
+        "key": "timestamps",
+        "flag": "--timestamps",
+        "type": "switch"
+      },
+      {
+        "key": "flush",
+        "flag": "--forceflush",
+        "type": "switch"
+      },
+      {
+        "key": "affinity",
+        "flag": "--affinity",
+        "type": "pair"
+      },
+      {
+        "key": "recvTimeout",
+        "flag": "--rcv-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 3600000
+      },
+      {
+        "key": "sendTimeout",
+        "flag": "--snd-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 3600000
+      },
+      {
+        "key": "keepalive",
+        "flag": "--cntl-ka",
+        "type": "word"
+      },
+      {
+        "key": "duration",
+        "flag": "--time",
+        "type": "number",
+        "min": 1,
+        "max": 86400
+      },
+      {
+        "key": "parallel",
+        "flag": "--parallel",
+        "type": "number",
+        "min": 1,
+        "max": 128
+      },
+      {
+        "key": "reverse",
+        "flag": "--reverse",
+        "type": "switch"
+      },
+      {
+        "key": "bidir",
+        "flag": "--bidir",
+        "type": "switch"
+      },
+      {
+        "key": "bitrate",
+        "flag": "--bitrate",
+        "type": "word"
+      },
+      {
+        "key": "bytes",
+        "flag": "--bytes",
+        "type": "word"
+      },
+      {
+        "key": "blocks",
+        "flag": "--blockcount",
+        "type": "number",
+        "min": 1,
+        "max": 2147483647
+      },
+      {
+        "key": "length",
+        "flag": "--length",
+        "type": "word"
+      },
+      {
+        "key": "window",
+        "flag": "--window",
+        "type": "word"
+      },
+      {
+        "key": "cport",
+        "flag": "--cport",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "mss",
+        "flag": "--set-mss",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "nodelay",
+        "flag": "--no-delay",
+        "type": "switch"
+      },
+      {
+        "key": "dscp",
+        "flag": "--dscp",
+        "type": "word"
+      },
+      {
+        "key": "tos",
+        "flag": "--tos",
+        "type": "word"
+      },
+      {
+        "key": "flow",
+        "flag": "--flowlabel",
+        "type": "number",
+        "min": 0,
+        "max": 1048575
+      },
+      {
+        "key": "zero",
+        "flag": "--zerocopy",
+        "type": "switch"
+      },
+      {
+        "key": "omit",
+        "flag": "--omit",
+        "type": "number",
+        "min": 0,
+        "max": 3600
+      },
+      {
+        "key": "repeating",
+        "flag": "--repeating-payload",
+        "type": "switch"
+      },
+      {
+        "key": "serverResult",
+        "flag": "--get-server-output",
+        "type": "switch"
+      },
+      {
+        "key": "udp64",
+        "flag": "--udp-counters-64bit",
+        "type": "switch"
+      },
+      {
+        "key": "noFrag",
+        "flag": "--dont-fragment",
+        "type": "switch"
+      },
+      {
+        "key": "noPace",
+        "flag": "--no-fq-socket-pacing",
+        "type": "switch"
+      },
+      {
+        "key": "skipRx",
+        "flag": "--skip-rx-copy",
+        "type": "switch"
+      },
+      {
+        "key": "fq",
+        "flag": "--fq-rate",
+        "type": "word"
+      },
+      {
+        "key": "pace",
+        "flag": "--pacing-timer",
+        "type": "number",
+        "min": 1,
+        "max": 10000000
+      },
+      {
+        "key": "connect",
+        "flag": "--connect-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 600000
+      },
+      {
+        "key": "congestion",
+        "flag": "--congestion",
+        "type": "word"
+      },
+      {
+        "key": "nstreams",
+        "flag": "--nstreams",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "xbind",
+        "flag": "--xbind",
+        "type": "host"
+      },
+      {
+        "key": "title",
+        "flag": "--title",
+        "type": "text"
+      },
+      {
+        "key": "extra",
+        "flag": "--extra-data",
+        "type": "text"
+      },
+      {
+        "key": "payload",
+        "flag": "--file",
+        "type": "file"
+      },
+      {
+        "key": "user",
+        "flag": "--username",
+        "type": "word"
+      },
+      {
+        "key": "pub",
+        "flag": "--rsa-public-key-path",
+        "type": "file"
+      },
+      {
+        "key": "password",
+        "flag": "",
+        "type": "password",
+        "env": "IPERF3_PASSWORD"
+      },
+      {
+        "key": "padding",
+        "flag": "--use-pkcs1-padding",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "iperf-server": {
+    "package": "iperf3",
+    "program": "iperf3",
+    "args": [
+      "--server"
+    ],
+    "fields": [
+      {
+        "key": "port",
+        "flag": "--port",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "bind",
+        "flag": "--bind",
+        "type": "host"
+      },
+      {
+        "key": "interface",
+        "flag": "--bind-dev",
+        "type": "device",
+        "required": false
+      },
+      {
+        "key": "family",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "--version4",
+          "--version6"
+        ],
+        "literal": true
+      },
+      {
+        "key": "interval",
+        "flag": "--interval",
+        "type": "number",
+        "min": 0,
+        "max": 3600
+      },
+      {
+        "key": "format",
+        "flag": "--format",
+        "type": "choice",
+        "choices": [
+          "k",
+          "m",
+          "g",
+          "t",
+          "K",
+          "M",
+          "G",
+          "T"
+        ]
+      },
+      {
+        "key": "verbose",
+        "flag": "--verbose",
+        "type": "switch"
+      },
+      {
+        "key": "json",
+        "flag": "--json",
+        "type": "switch"
+      },
+      {
+        "key": "stream",
+        "flag": "--json-stream",
+        "type": "switch"
+      },
+      {
+        "key": "full",
+        "flag": "--json-stream-full-output",
+        "type": "switch"
+      },
+      {
+        "key": "timestamps",
+        "flag": "--timestamps",
+        "type": "switch"
+      },
+      {
+        "key": "flush",
+        "flag": "--forceflush",
+        "type": "switch"
+      },
+      {
+        "key": "affinity",
+        "flag": "--affinity",
+        "type": "pair"
+      },
+      {
+        "key": "recvTimeout",
+        "flag": "--rcv-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 3600000
+      },
+      {
+        "key": "sendTimeout",
+        "flag": "--snd-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 3600000
+      },
+      {
+        "key": "keepalive",
+        "flag": "--cntl-ka",
+        "type": "word"
+      },
+      {
+        "key": "oneoff",
+        "flag": "--one-off",
+        "type": "switch"
+      },
+      {
+        "key": "limit",
+        "flag": "--server-bitrate-limit",
+        "type": "word"
+      },
+      {
+        "key": "maxDuration",
+        "flag": "--server-max-duration",
+        "type": "number",
+        "min": 0,
+        "max": 86400
+      },
+      {
+        "key": "idle",
+        "flag": "--idle-timeout",
+        "type": "number",
+        "min": 0,
+        "max": 86400
+      },
+      {
+        "key": "key",
+        "flag": "--rsa-private-key-path",
+        "type": "file"
+      },
+      {
+        "key": "users",
+        "flag": "--authorized-users-path",
+        "type": "file"
+      },
+      {
+        "key": "skew",
+        "flag": "--time-skew-threshold",
+        "type": "number",
+        "min": 0,
+        "max": 86400
+      },
+      {
+        "key": "padding",
+        "flag": "--use-pkcs1-padding",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "iperf-version": {
+    "package": "iperf3",
+    "program": "iperf3",
+    "args": [
+      "--version"
+    ],
+    "fields": []
+  },
+  "flent-run": {
+    "package": "flent",
+    "program": "flent",
+    "args": [
+      "-D",
+      "@output"
+    ],
+    "fields": [
+      {
+        "key": "test",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "bursts",
+          "bursts_11e",
+          "cisco_5tcpup",
+          "cisco_5tcpup_2udpflood",
+          "cubic_bbr",
+          "cubic_cdg",
+          "cubic_dctcp",
+          "cubic_ledbat",
+          "cubic_ledbat_1",
+          "cubic_reno",
+          "cubic_westwood",
+          "dashtest",
+          "dslreports_8dn",
+          "http",
+          "http-1down",
+          "http-1up",
+          "http-rrul",
+          "iterated_bidirectional",
+          "ledbat_cubic_1",
+          "ping",
+          "qdisc-stats",
+          "reno_cubic_westwood_cdg",
+          "reno_cubic_westwood_ledbat",
+          "reno_cubic_westwood_lp",
+          "rrul",
+          "rrul46",
+          "rrul46compete",
+          "rrul_100_up",
+          "rrul_50_down",
+          "rrul_50_up",
+          "rrul_be",
+          "rrul_be_iperf",
+          "rrul_be_nflows",
+          "rrul_cs8",
+          "rrul_icmp",
+          "rrul_noclassification",
+          "rrul_prio",
+          "rrul_torrent",
+          "rrul_up",
+          "rrul_var",
+          "rtt_fair",
+          "rtt_fair4be",
+          "rtt_fair6be",
+          "rtt_fair_up",
+          "rtt_fair_var",
+          "rtt_fair_var_down",
+          "rtt_fair_var_mixed",
+          "rtt_fair_var_up",
+          "sctp_vs_tcp",
+          "tcp_12down",
+          "tcp_12up",
+          "tcp_1down",
+          "tcp_1up",
+          "tcp_1up_noping",
+          "tcp_2down",
+          "tcp_2up",
+          "tcp_2up_delay",
+          "tcp_2up_square",
+          "tcp_2up_square_westwood",
+          "tcp_4down",
+          "tcp_4up",
+          "tcp_4up_squarewave",
+          "tcp_50up",
+          "tcp_6down",
+          "tcp_6up",
+          "tcp_8down",
+          "tcp_8up",
+          "tcp_bidirectional",
+          "tcp_download",
+          "tcp_ndown",
+          "tcp_nup",
+          "tcp_upload",
+          "tcp_upload_1000",
+          "tcp_upload_prio",
+          "udp_flood",
+          "udp_flood_var_up",
+          "udp_flood_var_up_stagger",
+          "voip",
+          "voip-1up",
+          "voip-rrul"
+        ],
+        "required": true,
+        "pos": true
+      },
+      {
+        "key": "hosts",
+        "flag": "-H",
+        "type": "host",
+        "repeat": true,
+        "required": true
+      },
+      {
+        "key": "length",
+        "flag": "-l",
+        "type": "number",
+        "min": 1,
+        "max": 86400
+      },
+      {
+        "key": "step",
+        "flag": "--step-size",
+        "type": "decimal"
+      },
+      {
+        "key": "delay",
+        "flag": "--delay",
+        "type": "number",
+        "min": 0,
+        "max": 3600
+      },
+      {
+        "key": "title",
+        "flag": "--title-extra",
+        "type": "text"
+      },
+      {
+        "key": "note",
+        "flag": "--note",
+        "type": "text"
+      },
+      {
+        "key": "format",
+        "flag": "--format",
+        "type": "choice",
+        "choices": [
+          "summary",
+          "stats",
+          "csv",
+          "org_table",
+          "metadata"
+        ]
+      },
+      {
+        "key": "family",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-4",
+          "-6"
+        ],
+        "literal": true
+      },
+      {
+        "key": "local",
+        "flag": "--local-bind",
+        "type": "host",
+        "repeat": true
+      },
+      {
+        "key": "socket",
+        "flag": "--socket-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 86400
+      },
+      {
+        "key": "size",
+        "flag": "--send-size",
+        "type": "word"
+      },
+      {
+        "key": "swap",
+        "flag": "--swap-up-down",
+        "type": "switch"
+      },
+      {
+        "key": "stats",
+        "flag": "--socket-stats",
+        "type": "switch"
+      },
+      {
+        "key": "metadata",
+        "flag": "--extended-metadata",
+        "type": "switch"
+      },
+      {
+        "key": "controlPort",
+        "flag": "--netperf-control-port",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "control",
+        "flag": "--control-host",
+        "type": "host"
+      },
+      {
+        "key": "localControl",
+        "flag": "--control-local-bind",
+        "type": "host"
+      },
+      {
+        "key": "params",
+        "flag": "--test-parameter",
+        "type": "parameter",
+        "repeat": true
+      }
+    ],
+    "write": true
+  },
+  "flent-batch": {
+    "package": "flent",
+    "program": "/usr/libexec/openwrt-panel-flent-batch",
+    "args": [],
+    "fields": [
+      {
+        "key": "host",
+        "flag": "",
+        "type": "host",
+        "required": true
+      },
+      {
+        "key": "length",
+        "flag": "",
+        "type": "number",
+        "min": 1,
+        "max": 3600,
+        "required": true,
+        "pos": true
+      },
+      {
+        "key": "repeats",
+        "flag": "",
+        "type": "number",
+        "min": 1,
+        "max": 100,
+        "required": true,
+        "pos": true
+      },
+      {
+        "key": "tests",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "bursts",
+          "bursts_11e",
+          "cisco_5tcpup",
+          "cisco_5tcpup_2udpflood",
+          "cubic_bbr",
+          "cubic_cdg",
+          "cubic_dctcp",
+          "cubic_ledbat",
+          "cubic_ledbat_1",
+          "cubic_reno",
+          "cubic_westwood",
+          "dashtest",
+          "dslreports_8dn",
+          "http",
+          "http-1down",
+          "http-1up",
+          "http-rrul",
+          "iterated_bidirectional",
+          "ledbat_cubic_1",
+          "ping",
+          "qdisc-stats",
+          "reno_cubic_westwood_cdg",
+          "reno_cubic_westwood_ledbat",
+          "reno_cubic_westwood_lp",
+          "rrul",
+          "rrul46",
+          "rrul46compete",
+          "rrul_100_up",
+          "rrul_50_down",
+          "rrul_50_up",
+          "rrul_be",
+          "rrul_be_iperf",
+          "rrul_be_nflows",
+          "rrul_cs8",
+          "rrul_icmp",
+          "rrul_noclassification",
+          "rrul_prio",
+          "rrul_torrent",
+          "rrul_up",
+          "rrul_var",
+          "rtt_fair",
+          "rtt_fair4be",
+          "rtt_fair6be",
+          "rtt_fair_up",
+          "rtt_fair_var",
+          "rtt_fair_var_down",
+          "rtt_fair_var_mixed",
+          "rtt_fair_var_up",
+          "sctp_vs_tcp",
+          "tcp_12down",
+          "tcp_12up",
+          "tcp_1down",
+          "tcp_1up",
+          "tcp_1up_noping",
+          "tcp_2down",
+          "tcp_2up",
+          "tcp_2up_delay",
+          "tcp_2up_square",
+          "tcp_2up_square_westwood",
+          "tcp_4down",
+          "tcp_4up",
+          "tcp_4up_squarewave",
+          "tcp_50up",
+          "tcp_6down",
+          "tcp_6up",
+          "tcp_8down",
+          "tcp_8up",
+          "tcp_bidirectional",
+          "tcp_download",
+          "tcp_ndown",
+          "tcp_nup",
+          "tcp_upload",
+          "tcp_upload_1000",
+          "tcp_upload_prio",
+          "udp_flood",
+          "udp_flood_var_up",
+          "udp_flood_var_up_stagger",
+          "voip",
+          "voip-1up",
+          "voip-rrul"
+        ],
+        "repeat": true,
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "flent-results": {
+    "package": "flent",
+    "program": "flent",
+    "args": [],
+    "fields": [
+      {
+        "key": "input",
+        "flag": "--input",
+        "type": "file",
+        "required": true
+      },
+      {
+        "key": "format",
+        "flag": "--format",
+        "type": "choice",
+        "choices": [
+          "summary",
+          "stats",
+          "csv",
+          "org_table",
+          "metadata"
+        ]
+      }
+    ]
+  },
+  "flent-plots": {
+    "package": "flent",
+    "program": "flent",
+    "args": [
+      "--list-plots"
+    ],
+    "fields": [
+      {
+        "key": "test",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "bursts",
+          "bursts_11e",
+          "cisco_5tcpup",
+          "cisco_5tcpup_2udpflood",
+          "cubic_bbr",
+          "cubic_cdg",
+          "cubic_dctcp",
+          "cubic_ledbat",
+          "cubic_ledbat_1",
+          "cubic_reno",
+          "cubic_westwood",
+          "dashtest",
+          "dslreports_8dn",
+          "http",
+          "http-1down",
+          "http-1up",
+          "http-rrul",
+          "iterated_bidirectional",
+          "ledbat_cubic_1",
+          "ping",
+          "qdisc-stats",
+          "reno_cubic_westwood_cdg",
+          "reno_cubic_westwood_ledbat",
+          "reno_cubic_westwood_lp",
+          "rrul",
+          "rrul46",
+          "rrul46compete",
+          "rrul_100_up",
+          "rrul_50_down",
+          "rrul_50_up",
+          "rrul_be",
+          "rrul_be_iperf",
+          "rrul_be_nflows",
+          "rrul_cs8",
+          "rrul_icmp",
+          "rrul_noclassification",
+          "rrul_prio",
+          "rrul_torrent",
+          "rrul_up",
+          "rrul_var",
+          "rtt_fair",
+          "rtt_fair4be",
+          "rtt_fair6be",
+          "rtt_fair_up",
+          "rtt_fair_var",
+          "rtt_fair_var_down",
+          "rtt_fair_var_mixed",
+          "rtt_fair_var_up",
+          "sctp_vs_tcp",
+          "tcp_12down",
+          "tcp_12up",
+          "tcp_1down",
+          "tcp_1up",
+          "tcp_1up_noping",
+          "tcp_2down",
+          "tcp_2up",
+          "tcp_2up_delay",
+          "tcp_2up_square",
+          "tcp_2up_square_westwood",
+          "tcp_4down",
+          "tcp_4up",
+          "tcp_4up_squarewave",
+          "tcp_50up",
+          "tcp_6down",
+          "tcp_6up",
+          "tcp_8down",
+          "tcp_8up",
+          "tcp_bidirectional",
+          "tcp_download",
+          "tcp_ndown",
+          "tcp_nup",
+          "tcp_upload",
+          "tcp_upload_1000",
+          "tcp_upload_prio",
+          "udp_flood",
+          "udp_flood_var_up",
+          "udp_flood_var_up_stagger",
+          "voip",
+          "voip-1up",
+          "voip-rrul"
+        ],
+        "pos": true
+      }
+    ]
+  },
+  "flent-tests-all": {
+    "package": "flent",
+    "program": "flent",
+    "args": [
+      "--list-tests"
+    ],
+    "fields": []
+  },
+  "wol-send": {
+    "package": "wakeonlan",
+    "program": "wakeonlan",
+    "args": [],
+    "fields": [
+      {
+        "key": "dest",
+        "flag": "-i",
+        "type": "host"
+      },
+      {
+        "key": "port",
+        "flag": "-p",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "mac",
+        "flag": "",
+        "type": "mac",
+        "repeat": true,
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "wol-file": {
+    "package": "wakeonlan",
+    "program": "wakeonlan",
+    "args": [],
+    "fields": [
+      {
+        "key": "list",
+        "flag": "-f",
+        "type": "file",
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "wol-version": {
+    "package": "wakeonlan",
+    "program": "wakeonlan",
+    "args": [
+      "-v"
+    ],
+    "fields": []
+  },
+  "ts-status": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "status"
+    ],
+    "fields": [
+      {
+        "key": "json",
+        "flag": "--json",
+        "type": "switch"
+      },
+      {
+        "key": "active",
+        "flag": "--active",
+        "type": "switch"
+      }
+    ]
+  },
+  "ts-address": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "ip"
+    ],
+    "fields": [
+      {
+        "key": "family",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-4",
+          "-6"
+        ],
+        "literal": true
+      },
+      {
+        "key": "peer",
+        "flag": "",
+        "type": "host",
+        "pos": true
+      }
+    ]
+  },
+  "ts-netcheck": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "netcheck"
+    ],
+    "fields": []
+  },
+  "ts-login": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "login"
+    ],
+    "fields": [
+      {
+        "key": "server",
+        "flag": "--login-server",
+        "type": "url"
+      },
+      {
+        "key": "hostname",
+        "flag": "--hostname",
+        "type": "host"
+      },
+      {
+        "key": "key",
+        "flag": "--auth-key",
+        "type": "password"
+      }
+    ],
+    "write": true
+  },
+  "ts-up": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "up"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ts-down": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "down"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ts-logout": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "logout"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ts-set": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "set"
+    ],
+    "fields": [
+      {
+        "key": "hostname",
+        "flag": "--hostname",
+        "type": "host"
+      },
+      {
+        "key": "dns",
+        "flag": "--accept-dns",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "accept",
+        "flag": "--accept-routes",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "routes",
+        "flag": "--advertise-routes",
+        "type": "routes",
+        "clear": true
+      },
+      {
+        "key": "advertise",
+        "flag": "--advertise-exit-node",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "exit",
+        "flag": "--exit-node",
+        "type": "host",
+        "clear": true
+      },
+      {
+        "key": "lan",
+        "flag": "--exit-node-allow-lan-access",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "ssh",
+        "flag": "--ssh",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "shields",
+        "flag": "--shields-up",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "snat",
+        "flag": "--snat-subnet-routes",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "stateful",
+        "flag": "--stateful-filtering",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "netfilter",
+        "flag": "--netfilter-mode",
+        "type": "choice",
+        "choices": [
+          "on",
+          "off",
+          "nodivert"
+        ]
+      },
+      {
+        "key": "web",
+        "flag": "--webclient",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "update",
+        "flag": "--auto-update",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "connector",
+        "flag": "--advertise-connector",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "posture",
+        "flag": "--report-posture",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "checkUpdates",
+        "flag": "--update-check",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "join": true
+      },
+      {
+        "key": "nickname",
+        "flag": "--nickname",
+        "type": "text"
+      },
+      {
+        "key": "operator",
+        "flag": "--operator",
+        "type": "name"
+      },
+      {
+        "key": "relay",
+        "flag": "--relay-server-port",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "relayEndpoints",
+        "flag": "--relay-server-static-endpoints",
+        "type": "word"
+      }
+    ],
+    "write": true
+  },
+  "ts-ping": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "ping"
+    ],
+    "fields": [
+      {
+        "key": "count",
+        "flag": "-c",
+        "type": "number",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "key": "icmp",
+        "flag": "--icmp",
+        "type": "switch"
+      },
+      {
+        "key": "tsmp",
+        "flag": "--tsmp",
+        "type": "switch"
+      },
+      {
+        "key": "host",
+        "flag": "",
+        "type": "host",
+        "required": true
+      }
+    ]
+  },
+  "ts-whois": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "whois"
+    ],
+    "fields": [
+      {
+        "key": "host",
+        "flag": "",
+        "type": "host",
+        "required": true
+      }
+    ]
+  },
+  "ts-dns": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "dns",
+      "status"
+    ],
+    "fields": []
+  },
+  "ts-query": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "dns",
+      "query"
+    ],
+    "fields": [
+      {
+        "key": "host",
+        "flag": "",
+        "type": "host",
+        "required": true
+      },
+      {
+        "key": "record",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "A",
+          "AAAA",
+          "CNAME",
+          "MX",
+          "TXT",
+          "NS",
+          "SRV",
+          "PTR"
+        ],
+        "pos": true
+      }
+    ]
+  },
+  "ts-exits": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "exit-node",
+      "list"
+    ],
+    "fields": []
+  },
+  "ts-switch-list": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "switch",
+      "--list"
+    ],
+    "fields": []
+  },
+  "ts-switch": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "switch"
+    ],
+    "fields": [
+      {
+        "key": "account",
+        "flag": "",
+        "type": "word",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "ts-serve-status": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "serve",
+      "status"
+    ],
+    "fields": []
+  },
+  "ts-serve": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "serve",
+      "--bg"
+    ],
+    "fields": [
+      {
+        "key": "https",
+        "flag": "--https",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "http",
+        "flag": "--http",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "tcp",
+        "flag": "--tcp",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "tls",
+        "flag": "--tls-terminated-tcp",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "path",
+        "flag": "--set-path",
+        "type": "webpath"
+      },
+      {
+        "key": "target",
+        "flag": "",
+        "type": "localtarget",
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ts-serve-reset": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "serve",
+      "reset"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ts-funnel-status": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "funnel",
+      "status"
+    ],
+    "fields": []
+  },
+  "ts-funnel": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "funnel",
+      "--bg"
+    ],
+    "fields": [
+      {
+        "key": "https",
+        "flag": "--https",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "tcp",
+        "flag": "--tcp",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "tls",
+        "flag": "--tls-terminated-tcp",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "path",
+        "flag": "--set-path",
+        "type": "webpath"
+      },
+      {
+        "key": "target",
+        "flag": "",
+        "type": "localtarget",
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ts-funnel-reset": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "funnel",
+      "reset"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "wg-show": {
+    "package": "wireguard-tools",
+    "program": "wg",
+    "args": [
+      "show"
+    ],
+    "fields": [
+      {
+        "key": "iface",
+        "flag": "",
+        "type": "device",
+        "pos": true,
+        "required": true
+      },
+      {
+        "key": "field",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "public-key",
+          "listen-port",
+          "fwmark",
+          "peers",
+          "preshared-keys",
+          "endpoints",
+          "allowed-ips",
+          "latest-handshakes",
+          "persistent-keepalive",
+          "transfer",
+          "protocol-version"
+        ],
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "wg-interfaces": {
+    "package": "wireguard-tools",
+    "program": "wg",
+    "args": [
+      "show",
+      "interfaces"
+    ],
+    "fields": []
+  },
+  "netify-status": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--status"
+    ],
+    "fields": []
+  },
+  "netify-apps": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--dump-apps"
+    ],
+    "fields": []
+  },
+  "netify-protocols": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--dump-protocols"
+    ],
+    "fields": []
+  },
+  "netify-categories": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--dump-categories"
+    ],
+    "fields": []
+  },
+  "netify-risks": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--dump-risks"
+    ],
+    "fields": []
+  },
+  "netify-all": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--dump-all"
+    ],
+    "fields": []
+  },
+  "netify-version": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--version"
+    ],
+    "fields": []
+  },
+  "netify-lookup": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [],
+    "fields": [
+      {
+        "key": "host",
+        "flag": "--lookup-ip",
+        "type": "host",
+        "required": true
+      }
+    ]
+  },
+  "netify-category": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [],
+    "fields": [
+      {
+        "key": "category",
+        "flag": "--dump-category",
+        "type": "word",
+        "required": true
+      }
+    ]
+  },
+  "netify-flows": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "-d",
+      "-v"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "-I",
+        "type": "device",
+        "required": true
+      },
+      {
+        "key": "filter",
+        "flag": "-F",
+        "type": "text"
+      },
+      {
+        "key": "interval",
+        "flag": "-i",
+        "type": "number",
+        "min": 1,
+        "max": 3600
+      },
+      {
+        "key": "noct",
+        "flag": "-t",
+        "type": "switch"
+      },
+      {
+        "key": "nolink",
+        "flag": "-l",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "netify-pcap": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "-d",
+      "-v"
+    ],
+    "fields": [
+      {
+        "key": "capture",
+        "flag": "-I",
+        "type": "file",
+        "required": true,
+        "prefix": "pcap0,"
+      },
+      {
+        "key": "delay",
+        "flag": "-r",
+        "type": "switch"
+      },
+      {
+        "key": "filter",
+        "flag": "-F",
+        "type": "text"
+      }
+    ],
+    "write": true
+  },
+  "netify-uuid": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "-u",
+      "agent"
+    ],
+    "fields": []
+  },
+  "netify-uuidgen": {
+    "package": "netifyd",
+    "program": "netifyd",
+    "args": [
+      "--uuidgen"
+    ],
+    "fields": []
+  },
+  "detector-status": {
+    "package": "internet-detector",
+    "program": "internet-detector",
+    "args": [
+      "-S"
+    ],
+    "fields": []
+  },
+  "detector-inet": {
+    "package": "internet-detector",
+    "program": "internet-detector",
+    "args": [
+      "-I"
+    ],
+    "fields": []
+  },
+  "detector-poll": {
+    "package": "internet-detector",
+    "program": "internet-detector",
+    "args": [
+      "-U"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ban-report": {
+    "package": "banip",
+    "program": "/etc/init.d/banip",
+    "args": [
+      "report",
+      "json"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "ban-actual": {
+    "package": "banip",
+    "program": "/etc/init.d/banip",
+    "args": [
+      "actual"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "ban-generate": {
+    "package": "banip",
+    "program": "/etc/init.d/banip",
+    "args": [
+      "report",
+      "gen"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ban-mail": {
+    "package": "banip",
+    "program": "/etc/init.d/banip",
+    "args": [
+      "report",
+      "mail"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ban-search": {
+    "package": "banip",
+    "program": "/etc/init.d/banip",
+    "args": [
+      "search"
+    ],
+    "fields": [
+      {
+        "key": "ip",
+        "flag": "",
+        "type": "ip",
+        "pos": true,
+        "required": true
+      }
+    ]
+  },
+  "ban-content": {
+    "package": "banip",
+    "program": "/etc/init.d/banip",
+    "args": [
+      "content"
+    ],
+    "fields": [
+      {
+        "key": "set",
+        "flag": "",
+        "type": "name",
+        "pos": true,
+        "required": true
+      },
+      {
+        "key": "hits",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "true",
+          "false"
+        ],
+        "pos": true
+      }
+    ]
+  },
+  "ddns-test": {
+    "package": "ddns-scripts",
+    "program": "/usr/lib/ddns/dynamic_dns_updater.sh",
+    "args": [
+      "-d",
+      "-v",
+      "2"
+    ],
+    "fields": [
+      {
+        "key": "section",
+        "flag": "-S",
+        "type": "name",
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ddns-update": {
+    "package": "ddns-scripts",
+    "program": "/usr/lib/ddns/dynamic_dns_updater.sh",
+    "args": [
+      "-v",
+      "2"
+    ],
+    "fields": [
+      {
+        "key": "section",
+        "flag": "-S",
+        "type": "name",
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "qos-status": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "status"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "qos-dump": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "dump"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "qos-get_stats": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "get_stats"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "qos-reload": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "reload"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "qos-check_devices": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "check_devices"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "qos-add": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "add"
+    ],
+    "fields": [
+      {
+        "key": "dscp",
+        "flag": "",
+        "type": "word"
+      },
+      {
+        "key": "timeout",
+        "flag": "",
+        "type": "number",
+        "min": 0,
+        "max": 2147483647
+      },
+      {
+        "key": "ipv4",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "ipv6",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "tcp_port",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "udp_port",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "dns",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      }
+    ],
+    "json": true,
+    "write": true
+  },
+  "qos-remove": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "remove"
+    ],
+    "fields": [
+      {
+        "key": "dscp",
+        "flag": "",
+        "type": "word"
+      },
+      {
+        "key": "timeout",
+        "flag": "",
+        "type": "number",
+        "min": 0,
+        "max": 2147483647
+      },
+      {
+        "key": "ipv4",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "ipv6",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "tcp_port",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "udp_port",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      },
+      {
+        "key": "dns",
+        "flag": "",
+        "type": "text",
+        "repeat": true
+      }
+    ],
+    "json": true,
+    "write": true
+  },
+  "qos-dns": {
+    "package": "qosify",
+    "program": "/bin/ubus",
+    "args": [
+      "call",
+      "qosify",
+      "add_dns_host"
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "flag": "",
+        "type": "host",
+        "required": true
+      },
+      {
+        "key": "type",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "A",
+          "AAAA",
+          "CNAME"
+        ],
+        "required": true
+      },
+      {
+        "key": "address",
+        "flag": "",
+        "type": "host",
+        "required": true
+      },
+      {
+        "key": "ttl",
+        "flag": "",
+        "type": "number",
+        "min": 0,
+        "max": 2147483647
+      }
+    ],
+    "json": true,
+    "write": true
+  },
+  "p0f-ifaces": {
+    "package": "p0f",
+    "program": "p0f",
+    "args": [
+      "-L"
+    ],
+    "fields": []
+  },
+  "p0f-live": {
+    "package": "p0f",
+    "program": "p0f",
+    "args": [],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "-i",
+        "type": "device",
+        "required": true
+      },
+      {
+        "key": "fingerprints",
+        "flag": "-f",
+        "type": "file"
+      },
+      {
+        "key": "promiscuous",
+        "flag": "-p",
+        "type": "switch"
+      },
+      {
+        "key": "age",
+        "flag": "-t",
+        "type": "pair"
+      },
+      {
+        "key": "limits",
+        "flag": "-m",
+        "type": "pair"
+      },
+      {
+        "key": "user",
+        "flag": "-u",
+        "type": "name"
+      },
+      {
+        "key": "clients",
+        "flag": "-S",
+        "type": "number",
+        "min": 1,
+        "max": 65535
+      },
+      {
+        "key": "api",
+        "flag": "-s",
+        "type": "switch",
+        "fixedValue": "@socket"
+      },
+      {
+        "key": "filter",
+        "flag": "",
+        "type": "text",
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "p0f-pcap": {
+    "package": "p0f",
+    "program": "p0f",
+    "args": [],
+    "fields": [
+      {
+        "key": "capture",
+        "flag": "-r",
+        "type": "file",
+        "required": true
+      },
+      {
+        "key": "fingerprints",
+        "flag": "-f",
+        "type": "file"
+      },
+      {
+        "key": "age",
+        "flag": "-t",
+        "type": "pair"
+      },
+      {
+        "key": "limits",
+        "flag": "-m",
+        "type": "pair"
+      },
+      {
+        "key": "user",
+        "flag": "-u",
+        "type": "name"
+      },
+      {
+        "key": "filter",
+        "flag": "",
+        "type": "text",
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "suri-build": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "--build-info"
+    ],
+    "fields": []
+  },
+  "suri-modes": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "--list-runmodes"
+    ],
+    "fields": []
+  },
+  "suri-protocols": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "--list-app-layer-protos"
+    ],
+    "fields": []
+  },
+  "suri-keywords": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "--list-keywords=all"
+    ],
+    "fields": []
+  },
+  "suri-decoders": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "--list-app-layer-hooks"
+    ],
+    "fields": []
+  },
+  "suri-config": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "--dump-config"
+    ],
+    "fields": []
+  },
+  "suri-check": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "-T"
+    ],
+    "fields": [
+      {
+        "key": "config",
+        "flag": "-c",
+        "type": "file"
+      },
+      {
+        "key": "rules",
+        "flag": "-s",
+        "type": "file"
+      },
+      {
+        "key": "exclusive",
+        "flag": "-S",
+        "type": "file"
+      },
+      {
+        "key": "mode",
+        "flag": "--runmode",
+        "type": "choice",
+        "choices": [
+          "workers",
+          "autofp",
+          "single"
+        ]
+      },
+      {
+        "key": "verbose",
+        "flag": "-v",
+        "type": "switch"
+      },
+      {
+        "key": "strict",
+        "flag": "--init-errors-fatal",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "suri-pcap": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "-l",
+      "@output"
+    ],
+    "fields": [
+      {
+        "key": "capture",
+        "flag": "-r",
+        "type": "file",
+        "required": true
+      },
+      {
+        "key": "config",
+        "flag": "-c",
+        "type": "file"
+      },
+      {
+        "key": "rules",
+        "flag": "-s",
+        "type": "file"
+      },
+      {
+        "key": "exclusive",
+        "flag": "-S",
+        "type": "file"
+      },
+      {
+        "key": "mode",
+        "flag": "--runmode",
+        "type": "choice",
+        "choices": [
+          "workers",
+          "autofp",
+          "single"
+        ]
+      },
+      {
+        "key": "verbose",
+        "flag": "-v",
+        "type": "switch"
+      },
+      {
+        "key": "strict",
+        "flag": "--init-errors-fatal",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "suri-live": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "-l",
+      "@output"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "-i",
+        "type": "device",
+        "required": true
+      },
+      {
+        "key": "config",
+        "flag": "-c",
+        "type": "file"
+      },
+      {
+        "key": "rules",
+        "flag": "-s",
+        "type": "file"
+      },
+      {
+        "key": "exclusive",
+        "flag": "-S",
+        "type": "file"
+      },
+      {
+        "key": "mode",
+        "flag": "--runmode",
+        "type": "choice",
+        "choices": [
+          "workers",
+          "autofp",
+          "single"
+        ]
+      },
+      {
+        "key": "verbose",
+        "flag": "-v",
+        "type": "switch"
+      },
+      {
+        "key": "strict",
+        "flag": "--init-errors-fatal",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "suri-nfq": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "-l",
+      "@output"
+    ],
+    "fields": [
+      {
+        "key": "queue",
+        "flag": "-q",
+        "type": "number",
+        "min": 0,
+        "max": 65535
+      },
+      {
+        "key": "config",
+        "flag": "-c",
+        "type": "file"
+      },
+      {
+        "key": "rules",
+        "flag": "-s",
+        "type": "file"
+      },
+      {
+        "key": "exclusive",
+        "flag": "-S",
+        "type": "file"
+      },
+      {
+        "key": "mode",
+        "flag": "--runmode",
+        "type": "choice",
+        "choices": [
+          "workers",
+          "autofp",
+          "single"
+        ]
+      },
+      {
+        "key": "verbose",
+        "flag": "-v",
+        "type": "switch"
+      },
+      {
+        "key": "strict",
+        "flag": "--init-errors-fatal",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "suri-afpacket": {
+    "package": "suricata",
+    "program": "suricata",
+    "args": [
+      "-l",
+      "@output"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "--af-packet",
+        "type": "device",
+        "required": true,
+        "join": true
+      },
+      {
+        "key": "config",
+        "flag": "-c",
+        "type": "file"
+      },
+      {
+        "key": "rules",
+        "flag": "-s",
+        "type": "file"
+      },
+      {
+        "key": "exclusive",
+        "flag": "-S",
+        "type": "file"
+      },
+      {
+        "key": "mode",
+        "flag": "--runmode",
+        "type": "choice",
+        "choices": [
+          "workers",
+          "autofp",
+          "single"
+        ]
+      },
+      {
+        "key": "verbose",
+        "flag": "-v",
+        "type": "switch"
+      },
+      {
+        "key": "strict",
+        "flag": "--init-errors-fatal",
+        "type": "switch"
+      }
+    ],
+    "write": true
+  },
+  "suri-rules-sources": {
+    "package": "suricata",
+    "program": "suricata-update",
+    "args": [
+      "list-sources"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "suri-rules-enabled": {
+    "package": "suricata",
+    "program": "suricata-update",
+    "args": [
+      "list-enabled-sources"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "suri-rules-refresh": {
+    "package": "suricata",
+    "program": "suricata-update",
+    "args": [
+      "update-sources"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "suri-rules-fetch": {
+    "package": "suricata",
+    "program": "suricata-update",
+    "args": [],
+    "fields": [],
+    "write": true
+  },
+  "suri-rules-enable": {
+    "package": "suricata",
+    "program": "suricata-update",
+    "args": [
+      "enable-source"
+    ],
+    "fields": [
+      {
+        "key": "source",
+        "flag": "",
+        "type": "word",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "suri-rules-disable": {
+    "package": "suricata",
+    "program": "suricata-update",
+    "args": [
+      "disable-source"
+    ],
+    "fields": [
+      {
+        "key": "source",
+        "flag": "",
+        "type": "word",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "suri-ctl-uptime": {
+    "package": "suricata",
+    "program": "suricatasc",
+    "args": [
+      "-c",
+      "uptime"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "suri-ctl-iface-list": {
+    "package": "suricata",
+    "program": "suricatasc",
+    "args": [
+      "-c",
+      "iface-list"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "suri-ctl-ruleset-stats": {
+    "package": "suricata",
+    "program": "suricatasc",
+    "args": [
+      "-c",
+      "ruleset-stats"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "suri-ctl-ruleset-reload-rules": {
+    "package": "suricata",
+    "program": "suricatasc",
+    "args": [
+      "-c",
+      "ruleset-reload-rules"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "suri-ctl-dump-counters": {
+    "package": "suricata",
+    "program": "suricatasc",
+    "args": [
+      "-c",
+      "dump-counters"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "suri-ctl-running-mode": {
+    "package": "suricata",
+    "program": "suricatasc",
+    "args": [
+      "-c",
+      "running-mode"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "suri-ctl-command-list": {
+    "package": "suricata",
+    "program": "suricatasc",
+    "args": [
+      "-c",
+      "command-list"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "frpc-status": {
+    "package": "frpc",
+    "program": "frpc",
+    "args": [
+      "status",
+      "-c",
+      "/var/etc/frpc.ini"
+    ],
+    "fields": []
+  },
+  "frpc-verify": {
+    "package": "frpc",
+    "program": "frpc",
+    "args": [
+      "verify",
+      "-c",
+      "/var/etc/frpc.ini"
+    ],
+    "fields": []
+  },
+  "frpc-reload": {
+    "package": "frpc",
+    "program": "frpc",
+    "args": [
+      "reload",
+      "-c",
+      "/var/etc/frpc.ini"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "frps-verify": {
+    "package": "frps",
+    "program": "frps",
+    "args": [
+      "verify",
+      "-c",
+      "/var/etc/frps.ini"
+    ],
+    "fields": []
+  },
+  "frpc-mode": {
+    "package": "frpc",
+    "program": "/usr/libexec/openwrt-panel-frp-config",
+    "args": [
+      "frpc",
+      "status"
+    ],
+    "fields": []
+  },
+  "frpc-native": {
+    "package": "frpc",
+    "program": "/usr/libexec/openwrt-panel-frp-config",
+    "args": [
+      "frpc",
+      "native"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "frpc-uci": {
+    "package": "frpc",
+    "program": "/usr/libexec/openwrt-panel-frp-config",
+    "args": [
+      "frpc",
+      "uci"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "frps-mode": {
+    "package": "frps",
+    "program": "/usr/libexec/openwrt-panel-frp-config",
+    "args": [
+      "frps",
+      "status"
+    ],
+    "fields": []
+  },
+  "frps-native": {
+    "package": "frps",
+    "program": "/usr/libexec/openwrt-panel-frp-config",
+    "args": [
+      "frps",
+      "native"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "frps-uci": {
+    "package": "frps",
+    "program": "/usr/libexec/openwrt-panel-frp-config",
+    "args": [
+      "frps",
+      "uci"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "lucky-info": {
+    "package": "lucky",
+    "program": "/usr/libexec/lucky-call",
+    "args": [
+      "info"
+    ],
+    "fields": []
+  },
+  "lucky-base": {
+    "package": "lucky",
+    "program": "/usr/libexec/lucky-call",
+    "args": [
+      "base"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "lucky-port": {
+    "package": "lucky",
+    "program": "/usr/libexec/lucky-call",
+    "args": [
+      "set-port"
+    ],
+    "fields": [
+      {
+        "key": "port",
+        "flag": "",
+        "type": "number",
+        "min": 1,
+        "max": 65535,
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "lucky-path": {
+    "package": "lucky",
+    "program": "/usr/libexec/lucky-call",
+    "args": [
+      "set-safe-url"
+    ],
+    "fields": [
+      {
+        "key": "path",
+        "flag": "",
+        "type": "webpath",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "lucky-access": {
+    "package": "lucky",
+    "program": "/usr/libexec/lucky-call",
+    "args": [
+      "set-internet"
+    ],
+    "fields": [
+      {
+        "key": "allowed",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "false",
+          "true"
+        ],
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "lucky-auth": {
+    "package": "lucky",
+    "program": "/usr/libexec/lucky-call",
+    "args": [
+      "reset-auth"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ddns-provider-list-installed": {
+    "package": "ddns-scripts",
+    "program": "/usr/bin/ddns",
+    "args": [
+      "service",
+      "list-installed"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "ddns-provider-list-available": {
+    "package": "ddns-scripts",
+    "program": "/usr/bin/ddns",
+    "args": [
+      "service",
+      "list-available"
+    ],
+    "fields": [],
+    "write": false
+  },
+  "ddns-provider-update": {
+    "package": "ddns-scripts",
+    "program": "/usr/bin/ddns",
+    "args": [
+      "service",
+      "update"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "ddns-provider-install": {
+    "package": "ddns-scripts",
+    "program": "/usr/bin/ddns",
+    "args": [
+      "service",
+      "install"
+    ],
+    "fields": [
+      {
+        "key": "provider",
+        "flag": "",
+        "type": "provider",
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ddns-provider-remove": {
+    "package": "ddns-scripts",
+    "program": "/usr/bin/ddns",
+    "args": [
+      "service",
+      "remove"
+    ],
+    "fields": [
+      {
+        "key": "provider",
+        "flag": "",
+        "type": "provider",
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "banip-events": {
+    "package": "banip",
+    "program": "/usr/libexec/openwrt-panel-service-data",
+    "args": [
+      "banip",
+      "events"
+    ],
+    "fields": []
+  },
+  "banip-firewall": {
+    "package": "banip",
+    "program": "/usr/libexec/openwrt-panel-service-data",
+    "args": [
+      "banip",
+      "firewall"
+    ],
+    "fields": []
+  },
+  "netifyd-events": {
+    "package": "netifyd",
+    "program": "/usr/libexec/openwrt-panel-service-data",
+    "args": [
+      "netifyd",
+      "events"
+    ],
+    "fields": []
+  },
+  "suricata-events": {
+    "package": "suricata",
+    "program": "/usr/libexec/openwrt-panel-service-data",
+    "args": [
+      "suricata",
+      "events"
+    ],
+    "fields": []
+  },
+  "ddns-log": {
+    "package": "ddns-scripts",
+    "program": "/usr/libexec/openwrt-panel-service-data",
+    "args": [
+      "ddns",
+      "log"
+    ],
+    "fields": [
+      {
+        "key": "section",
+        "flag": "",
+        "type": "name",
+        "pos": true,
+        "required": true
+      }
+    ]
+  },
+  "internet-detector-modules": {
+    "package": "internet-detector",
+    "program": "/usr/libexec/openwrt-panel-service-data",
+    "args": [
+      "internet-detector",
+      "modules"
+    ],
+    "fields": []
+  },
+  "ts-get": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "get",
+      "--json",
+      "all"
+    ],
+    "fields": []
+  },
+  "ts-services": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "service",
+      "list"
+    ],
+    "fields": []
+  },
+  "ts-metrics": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "metrics",
+      "print"
+    ],
+    "fields": []
+  },
+  "ts-policy": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "syspolicy",
+      "list"
+    ],
+    "fields": []
+  },
+  "ts-drive": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "drive",
+      "list"
+    ],
+    "fields": []
+  },
+  "ts-connector": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "appc-routes"
+    ],
+    "fields": []
+  },
+  "ts-version": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "version"
+    ],
+    "fields": []
+  },
+  "ts-drive-share": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "drive",
+      "share"
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "flag": "",
+        "type": "name",
+        "pos": true,
+        "required": true
+      },
+      {
+        "key": "path",
+        "flag": "",
+        "type": "sharedir",
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ts-drive-unshare": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "drive",
+      "unshare"
+    ],
+    "fields": [
+      {
+        "key": "name",
+        "flag": "",
+        "type": "name",
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ts-drive-rename": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "drive",
+      "rename"
+    ],
+    "fields": [
+      {
+        "key": "old",
+        "flag": "",
+        "type": "name",
+        "pos": true,
+        "required": true
+      },
+      {
+        "key": "new",
+        "flag": "",
+        "type": "name",
+        "pos": true,
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ts-cert": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "cert",
+      "--cert-file",
+      "node.crt",
+      "--key-file",
+      "node.key"
+    ],
+    "fields": [
+      {
+        "key": "validity",
+        "flag": "--min-validity",
+        "type": "word"
+      },
+      {
+        "key": "host",
+        "flag": "",
+        "type": "host",
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "ts-bugreport": {
+    "package": "tailscale",
+    "program": "tailscale",
+    "args": [
+      "bugreport"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "zt-status": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "-j",
+      "info"
+    ],
+    "fields": []
+  },
+  "zt-networks": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "-j",
+      "listnetworks"
+    ],
+    "fields": []
+  },
+  "zt-peers": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "-j",
+      "listpeers"
+    ],
+    "fields": []
+  },
+  "zt-moons": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "-j",
+      "listmoons"
+    ],
+    "fields": []
+  },
+  "zt-bonds": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "-j",
+      "listbonds"
+    ],
+    "fields": []
+  },
+  "zt-get": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "get"
+    ],
+    "fields": [
+      {
+        "key": "network",
+        "flag": "",
+        "type": "ztNetwork",
+        "required": true,
+        "pos": true
+      },
+      {
+        "key": "property",
+        "flag": "",
+        "type": "name",
+        "required": true,
+        "pos": true
+      }
+    ]
+  },
+  "zt-join": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "join"
+    ],
+    "fields": [
+      {
+        "key": "network",
+        "flag": "",
+        "type": "ztNetwork",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "zt-leave": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "leave"
+    ],
+    "fields": [
+      {
+        "key": "network",
+        "flag": "",
+        "type": "ztNetwork",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "zt-set": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "set"
+    ],
+    "fields": [
+      {
+        "key": "network",
+        "flag": "",
+        "type": "ztNetwork",
+        "required": true,
+        "pos": true
+      },
+      {
+        "key": "setting",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "allowManaged=0",
+          "allowManaged=1",
+          "allowGlobal=0",
+          "allowGlobal=1",
+          "allowDefault=0",
+          "allowDefault=1",
+          "allowDNS=0",
+          "allowDNS=1"
+        ],
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "zt-orbit": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "orbit"
+    ],
+    "fields": [
+      {
+        "key": "moon",
+        "flag": "",
+        "type": "ztMoon",
+        "required": true,
+        "pos": true
+      },
+      {
+        "key": "seed",
+        "flag": "",
+        "type": "ztPeer",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "zt-deorbit": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "deorbit"
+    ],
+    "fields": [
+      {
+        "key": "moon",
+        "flag": "",
+        "type": "ztMoon",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "zt-bond-show": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "-j",
+      "bond"
+    ],
+    "fields": [
+      {
+        "key": "peer",
+        "flag": "",
+        "type": "ztPeer",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "trailingArgs": [
+      "show"
+    ]
+  },
+  "zt-bond-rotate": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "bond"
+    ],
+    "fields": [
+      {
+        "key": "peer",
+        "flag": "",
+        "type": "ztPeer",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true,
+    "trailingArgs": [
+      "rotate"
+    ]
+  },
+  "zt-dump": {
+    "package": "zerotier",
+    "program": "zerotier-cli",
+    "args": [
+      "dump"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "sqm-queues": {
+    "package": "sqm-scripts",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "queues"
+    ],
+    "fields": []
+  },
+  "sqm-stats": {
+    "package": "sqm-scripts",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "tc"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "device",
+        "required": true
+      }
+    ],
+    "write": false
+  },
+  "sqm-log": {
+    "package": "sqm-scripts",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "sqm-log"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "device",
+        "required": true
+      }
+    ],
+    "write": false
+  },
+  "sqm-start": {
+    "package": "sqm-scripts",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "sqm-start"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "device",
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "sqm-stop": {
+    "package": "sqm-scripts",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "sqm-stop"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "device",
+        "required": true
+      }
+    ],
+    "write": true
+  },
+  "sqm-help": {
+    "package": "sqm-scripts",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "sqm-help"
+    ],
+    "fields": []
+  },
+  "mwan-status": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "status"
+    ],
+    "fields": []
+  },
+  "mwan-interfaces": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "interfaces"
+    ],
+    "fields": []
+  },
+  "mwan-policies": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "policies"
+    ],
+    "fields": []
+  },
+  "mwan-connected": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "connected"
+    ],
+    "fields": []
+  },
+  "mwan-rules": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "rules"
+    ],
+    "fields": []
+  },
+  "mwan-internal": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "internal"
+    ],
+    "fields": [
+      {
+        "key": "family",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "ipv4",
+          "ipv6"
+        ],
+        "pos": true,
+        "required": true
+      }
+    ]
+  },
+  "mwan-ifup": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "ifup"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "name",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "mwan-ifdown": {
+    "package": "mwan3",
+    "program": "mwan3",
+    "args": [
+      "ifdown"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "name",
+        "required": true,
+        "pos": true
+      }
+    ],
+    "write": true
+  },
+  "mwan-diag-gateway": {
+    "package": "mwan3",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "mwan-gateway"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "name",
+        "required": true,
+        "pos": true
+      }
+    ]
+  },
+  "mwan-diag-tracking": {
+    "package": "mwan3",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "mwan-tracking"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "name",
+        "required": true,
+        "pos": true
+      }
+    ]
+  },
+  "mwan-diag-routes": {
+    "package": "mwan3",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "mwan-routes"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "name",
+        "required": true,
+        "pos": true
+      }
+    ]
+  },
+  "mwan-diag-rules": {
+    "package": "mwan3",
+    "program": "/usr/libexec/openwrt-panel-network",
+    "args": [
+      "mwan-rules"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "",
+        "type": "name",
+        "required": true,
+        "pos": true
+      }
+    ]
+  },
+  "lldp-neighbors": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "show",
+      "neighbors"
+    ],
+    "fields": [
+      {
+        "key": "ports",
+        "flag": "ports",
+        "type": "portlist"
+      },
+      {
+        "key": "detail",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "summary",
+          "details"
+        ],
+        "pos": true
+      },
+      {
+        "key": "hidden",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "hidden"
+        ],
+        "pos": true
+      }
+    ]
+  },
+  "lldp-interfaces": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "show",
+      "interfaces"
+    ],
+    "fields": [
+      {
+        "key": "ports",
+        "flag": "ports",
+        "type": "portlist"
+      },
+      {
+        "key": "detail",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "summary",
+          "details"
+        ],
+        "pos": true
+      },
+      {
+        "key": "hidden",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "hidden"
+        ],
+        "pos": true
+      }
+    ]
+  },
+  "lldp-chassis": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "show",
+      "chassis"
+    ],
+    "fields": [
+      {
+        "key": "detail",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "summary",
+          "details"
+        ],
+        "pos": true
+      }
+    ]
+  },
+  "lldp-config": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "show",
+      "configuration"
+    ],
+    "fields": []
+  },
+  "lldp-statistics": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "show",
+      "statistics"
+    ],
+    "fields": [
+      {
+        "key": "ports",
+        "flag": "ports",
+        "type": "portlist"
+      }
+    ]
+  },
+  "lldp-watch": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "watch"
+    ],
+    "fields": [
+      {
+        "key": "ports",
+        "flag": "ports",
+        "type": "portlist"
+      },
+      {
+        "key": "limit",
+        "flag": "limit",
+        "type": "number",
+        "min": 1,
+        "max": 999
+      }
+    ],
+    "write": true
+  },
+  "lldp-update": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "update"
+    ],
+    "fields": [],
+    "write": true
+  },
+  "lldp-version": {
+    "package": "lldpd",
+    "program": "lldpcli",
+    "args": [
+      "-vv"
+    ],
+    "fields": []
+  },
+  "tcp-capture": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "-nn",
+      "-U",
+      "-l",
+      "--print",
+      "-w",
+      ".capture.part"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "-i",
+        "type": "device",
+        "required": true
+      },
+      {
+        "key": "count",
+        "flag": "-c",
+        "type": "number",
+        "min": 1,
+        "max": 1000000
+      },
+      {
+        "key": "filter",
+        "flag": "",
+        "type": "text",
+        "pos": true
+      },
+      {
+        "key": "snaplen",
+        "flag": "-s",
+        "type": "number",
+        "min": 0,
+        "max": 262144
+      },
+      {
+        "key": "direction",
+        "flag": "-Q",
+        "type": "choice",
+        "choices": [
+          "in",
+          "out",
+          "inout"
+        ]
+      },
+      {
+        "key": "noPromisc",
+        "flag": "-p",
+        "type": "switch"
+      },
+      {
+        "key": "buffer",
+        "flag": "-B",
+        "type": "number",
+        "min": 1,
+        "max": 16384
+      },
+      {
+        "key": "linktype",
+        "flag": "-y",
+        "type": "word"
+      },
+      {
+        "key": "precision",
+        "flag": "--time-stamp-precision",
+        "type": "choice",
+        "choices": [
+          "micro",
+          "nano"
+        ]
+      },
+      {
+        "key": "clock",
+        "flag": "-j",
+        "type": "word"
+      },
+      {
+        "key": "immediate",
+        "flag": "--immediate-mode",
+        "type": "switch"
+      },
+      {
+        "key": "verbose",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-q",
+          "-v",
+          "-vv",
+          "-vvv"
+        ],
+        "literal": true
+      },
+      {
+        "key": "payload",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-A",
+          "-x",
+          "-xx",
+          "-X",
+          "-XX"
+        ],
+        "literal": true
+      },
+      {
+        "key": "time",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-t",
+          "-tt",
+          "-ttt",
+          "-tttt",
+          "-ttttt"
+        ],
+        "literal": true
+      },
+      {
+        "key": "ether",
+        "flag": "-e",
+        "type": "switch"
+      },
+      {
+        "key": "seq",
+        "flag": "-S",
+        "type": "switch"
+      },
+      {
+        "key": "rawlen",
+        "flag": "--lengths",
+        "type": "switch"
+      },
+      {
+        "key": "noChecksum",
+        "flag": "-K",
+        "type": "switch"
+      },
+      {
+        "key": "packetNumber",
+        "flag": "-#",
+        "type": "switch"
+      }
+    ],
+    "write": true,
+    "endOptions": true
+  },
+  "tcp-read": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "-nn"
+    ],
+    "fields": [
+      {
+        "key": "capture",
+        "flag": "-r",
+        "type": "file",
+        "required": true
+      },
+      {
+        "key": "count",
+        "flag": "-c",
+        "type": "number",
+        "min": 1,
+        "max": 1000000
+      },
+      {
+        "key": "filter",
+        "flag": "",
+        "type": "text",
+        "pos": true
+      },
+      {
+        "key": "verbose",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-q",
+          "-v",
+          "-vv",
+          "-vvv"
+        ],
+        "literal": true
+      },
+      {
+        "key": "payload",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-A",
+          "-x",
+          "-xx",
+          "-X",
+          "-XX"
+        ],
+        "literal": true
+      },
+      {
+        "key": "time",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-t",
+          "-tt",
+          "-ttt",
+          "-tttt",
+          "-ttttt"
+        ],
+        "literal": true
+      },
+      {
+        "key": "ether",
+        "flag": "-e",
+        "type": "switch"
+      },
+      {
+        "key": "seq",
+        "flag": "-S",
+        "type": "switch"
+      },
+      {
+        "key": "rawlen",
+        "flag": "--lengths",
+        "type": "switch"
+      },
+      {
+        "key": "noChecksum",
+        "flag": "-K",
+        "type": "switch"
+      },
+      {
+        "key": "packetNumber",
+        "flag": "-#",
+        "type": "switch"
+      }
+    ],
+    "write": true,
+    "endOptions": true
+  },
+  "tcp-last": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "-nn",
+      "-r",
+      "/tmp/openwrt-panel-jobs/tcp-capture/output/capture.pcap"
+    ],
+    "fields": [
+      {
+        "key": "count",
+        "flag": "-c",
+        "type": "number",
+        "min": 1,
+        "max": 1000000
+      },
+      {
+        "key": "filter",
+        "flag": "",
+        "type": "text",
+        "pos": true
+      },
+      {
+        "key": "verbose",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-q",
+          "-v",
+          "-vv",
+          "-vvv"
+        ],
+        "literal": true
+      },
+      {
+        "key": "payload",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-A",
+          "-x",
+          "-xx",
+          "-X",
+          "-XX"
+        ],
+        "literal": true
+      },
+      {
+        "key": "time",
+        "flag": "",
+        "type": "choice",
+        "choices": [
+          "-t",
+          "-tt",
+          "-ttt",
+          "-tttt",
+          "-ttttt"
+        ],
+        "literal": true
+      },
+      {
+        "key": "ether",
+        "flag": "-e",
+        "type": "switch"
+      },
+      {
+        "key": "seq",
+        "flag": "-S",
+        "type": "switch"
+      },
+      {
+        "key": "rawlen",
+        "flag": "--lengths",
+        "type": "switch"
+      },
+      {
+        "key": "noChecksum",
+        "flag": "-K",
+        "type": "switch"
+      },
+      {
+        "key": "packetNumber",
+        "flag": "-#",
+        "type": "switch"
+      }
+    ],
+    "write": true,
+    "endOptions": true
+  },
+  "tcp-filter": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "-d"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "-i",
+        "type": "device",
+        "required": false
+      },
+      {
+        "key": "filter",
+        "flag": "",
+        "type": "text",
+        "pos": true
+      }
+    ],
+    "endOptions": true
+  },
+  "tcp-devices": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "-D"
+    ],
+    "fields": []
+  },
+  "tcp-links": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "-L"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "-i",
+        "type": "device",
+        "required": true
+      }
+    ]
+  },
+  "tcp-clocks": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "-J"
+    ],
+    "fields": [
+      {
+        "key": "interface",
+        "flag": "-i",
+        "type": "device",
+        "required": true
+      }
+    ]
+  },
+  "tcp-version": {
+    "package": "tcpdump",
+    "program": "tcpdump",
+    "args": [
+      "--version"
+    ],
+    "fields": []
+  }
+}

@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+groups=/usr/share/openwrt-panel/wizard-modules
+config=/etc/modules.conf
+umask 077
+exec 9>/var/lock/openwrt-panel-modules.lock
+flock -x 9
+source=$config
+[ -e "$source" ] || source=/dev/null
+revision=$(sha256sum "$source" | cut -d' ' -f1)
+case "$1" in
+  status)
+    [ "$#" = 1 ] || exit 2
+    echo "$revision"
+    awk 'FILENAME==ARGV[1] {sub(/#.*/, ""); if ($1=="blacklist") blocked[$2]=1; next}
+      {n=0; for(i=2;i<=NF;i++) n+=blocked[$i]; printf "%s %s", $1, n==0?"on":n==NF-1?"off":"mixed";
+       for(i=2;i<=NF;i++) printf " %s", $i; print ""}' "$source" "$groups"
+    ;;
+  set)
+    [ "$#" = 4 ] || exit 2
+    case "$3" in on|off) ;; *) exit 2 ;; esac
+    modules=$(awk -v group="$2" '$1==group {$1=""; print; exit}' "$groups")
+    [ -n "$modules" ] || exit 2
+    [ "$revision" = "$4" ] || { echo 'Module settings changed. Refresh and retry.' >&2; exit 3; }
+    [ ! -L "$config" ] || { echo 'The module configuration is a symbolic link.' >&2; exit 1; }
+    tmp=$(mktemp /etc/.panel-modules.XXXXXX)
+    trap 'rm -f "$tmp"' EXIT
+    if [ -f "$config" ]; then cp -p "$config" "$tmp"; else chmod 0644 "$tmp"; fi
+    awk -v names="$modules" -v mode="$3" 'BEGIN {n=split(names, a); for(i=1;i<=n;i++) targets[a[i]]=1}
+      {line=$0; sub(/#.*/, ""); if($1=="blacklist" && $2 in targets) {if(mode=="on") next; seen[$2]=1} print line}
+      END {if(mode=="off") for(i=1;i<=n;i++) if(!(a[i] in seen)) print "blacklist " a[i] " # openwrt-panel"}' "$source" > "$tmp"
+    mv -f "$tmp" "$config"
+    ;;
+  *) exit 2 ;;
+esac

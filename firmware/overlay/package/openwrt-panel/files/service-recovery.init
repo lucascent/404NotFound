@@ -1,0 +1,5 @@
+#!/bin/sh /etc/rc.common
+START=11
+boot() {
+	/usr/libexec/openwrt-panel-service-check recover
+}

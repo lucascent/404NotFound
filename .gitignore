@@ -1,0 +1,29 @@
+# Local tools and filesystem metadata
+.DS_Store
+._*
+.claude/
+.codex/
+.vscode/
+.env
+.env.*
+__pycache__/
+*.py[cod]
+
+# Generated panel assets and packages
+/panel/node_modules/
+/panel/dist/
+/panel/output/
+/panel/assets/wallpaper-luminance/
+/firmware/overlay/package/openwrt-panel/www/
+/firmware/overlay/package/openwrt-panel/.stage-*/
+
+# Local release and download output
+/build/
+/releases/
+*.apk
+*.img
+*.img.gz
+*.qcow2
+*.qcow2.gz
+*.hdd/
+*.log

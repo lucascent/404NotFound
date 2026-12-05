@@ -1,0 +1,35 @@
+#!/bin/sh
+# Install the nftables include declarations when the administrator chooses to
+# run the proxy. Its native service creates and removes the active rule files.
+set -eu
+work=$(mktemp -d /tmp/panel-fw-includes.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cfg() { uci -q -t "$work" "$@"; }
+field() {
+	[ "$(cfg get "firewall.$1" || :)" = "$2" ] || cfg set "firewall.$1=$2"
+}
+section() {
+	local existing
+	existing=$(cfg get "firewall.$1" || :)
+	[ -z "$existing" ] || [ "$existing" = include ] || return 1
+	existing=$(cfg get "firewall.$1.path" || :)
+	[ -z "$existing" ] || [ "$existing" = "$2" ] || return 1
+	field "$1" include
+	field "$1.path" "$2"
+}
+case "${1:-}" in
+	openclash)
+		section openclash /var/etc/openclash.include
+		field openclash.type script
+		[ -x /sbin/fw4 ] || field openclash.reload 1;;
+	homeproxy)
+		for rule in forward input post; do
+			name=homeproxy_$rule
+			section "$name" "/var/run/homeproxy/fw4_$rule.nft"
+			field "$name.type" nftables
+			if [ "$rule" = post ]; then field "$name.position" table-post
+			else field "$name.position" chain-pre; field "$name.chain" "$rule"; fi
+		done;;
+	*) exit 2;;
+esac
+[ -z "$(cfg changes firewall)" ] || cfg commit firewall

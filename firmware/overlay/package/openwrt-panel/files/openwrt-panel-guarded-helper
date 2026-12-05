@@ -1,0 +1,20 @@
+#!/bin/sh
+# Serialize callers entering through an existing file.exec ACL with panel RPCs.
+set -eu
+kind=$1
+shift
+case "$kind" in
+	docker) command=/usr/libexec/openwrt-panel-docker;;
+	frp) command=/usr/libexec/openwrt-panel-frp-config;;
+	operation) command=/usr/libexec/openwrt-panel-ops;;
+	*) exit 2;;
+esac
+mkdir -p /var/lock
+exec 9>>/var/lock/openwrt-panel-services.lock
+flock -x 9
+if [ "$kind" = operation ]; then
+	/usr/libexec/openwrt-panel-service-check operation "$2" "$3"
+else
+	/usr/libexec/openwrt-panel-service-check "$kind" "$@"
+fi
+OPENWRT_PANEL_GUARD_ACTIVE=1 "$command" "$@" 9>&-

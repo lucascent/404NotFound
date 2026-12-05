@@ -1,0 +1,34 @@
+--- a/luci-app-openclash/root/etc/uci-defaults/luci-openclash
++++ b/luci-app-openclash/root/etc/uci-defaults/luci-openclash
+@@ -8,12 +8,14 @@
+ uci -q set ucitrack.@openclash[-1].init=openclash
+ uci -q commit ucitrack
+ }
++if [ ! -x /usr/libexec/openwrt-panel-runtime ] || ! /usr/libexec/openwrt-panel-runtime managed openclash; then
+ uci -q delete firewall.openclash
+ uci -q set firewall.openclash=include
+ uci -q set firewall.openclash.type=script
+ uci -q set firewall.openclash.path=/var/etc/openclash.include
+ [ -n "$(command -v fw4)" ] || uci -q set firewall.openclash.reload=1
+ uci -q commit firewall
++fi
+ 
+ mkdir -p /etc/openclash/config
+ mkdir -p /etc/openclash/proxy_provider
+@@ -225,6 +227,7 @@
+ 	rm -rf "/etc/openclash/backup" >/dev/null 2>&1
+ fi
+ 
++if [ ! -x /usr/libexec/openwrt-panel-runtime ] || ! /usr/libexec/openwrt-panel-runtime managed openclash; then
+ #long-running requests (streaming log)
+ #uhttpd backend (older LuCI)
+ if [ -x /etc/init.d/uhttpd ]; then
+@@ -251,6 +254,8 @@
+ [ -x /etc/init.d/uhttpd ] && /etc/init.d/uhttpd restart >/dev/null 2>&1
+ [ -x /etc/init.d/nginx ] && /etc/init.d/nginx reload >/dev/null 2>&1
+ 
++fi
++
+ rm -rf /tmp/luci-indexcache /tmp/luci-indexcache.* /var/luci-indexcache /var/luci-indexcache.* >/dev/null 2>&1
+ rm -rf /tmp/luci-modulecache /var/luci-modulecache >/dev/null 2>&1
+ exit 0

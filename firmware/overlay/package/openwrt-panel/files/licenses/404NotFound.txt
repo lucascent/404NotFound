@@ -1,0 +1,5 @@
+404NotFound Web panel, glass effect, and built-in wallpaper artwork
+
+Copyright (c) 2026 Haosheng
+
+Licensed under the Apache License, Version 2.0. See Apache-2.0.txt.

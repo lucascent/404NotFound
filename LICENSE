@@ -1,0 +1,12 @@
+404NotFound contains separately licensed components.
+
+Copyright (c) 2026 Haosheng for the original 404NotFound Web panel, glass effect and wallpaper artwork.
+The original Web panel in panel/ and the built-in wallpapers, including the
+masters in design-assets/wallpapers/, are licensed under the Apache License, Version 2.0.
+The license text is in firmware/overlay/package/openwrt-panel/files/licenses/Apache-2.0.txt.
+
+The OpenWrt firmware tree retains its upstream GPL-2.0 terms and per-file
+notices. See firmware/COPYING and the upstream LICENSES/ directory in the source archive.
+
+Device packages and dependencies retain the licenses declared in their package
+recipes and notices. See THIRD_PARTY_NOTICES.md for the component list.

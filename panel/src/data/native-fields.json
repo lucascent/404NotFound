@@ -1,0 +1,1141 @@
+{
+ "frpc-native": {
+  "": {
+   "user": "文本",
+   "serverAddr": "文本",
+   "serverPort": "数字",
+   "natHoleStunServer": "文本",
+   "loginFailExit": "开关",
+   "log": "对象",
+   "auth": "对象",
+   "webServer": "对象",
+   "transport": "对象",
+   "dnsServer": "文本",
+   "start": "列表",
+   "udpPacketSize": "数字",
+   "featureGates": "对象",
+   "virtualNet": "对象",
+   "metadatas": "对象",
+   "includes": "列表",
+   "proxies": "对象",
+   "visitors": "对象"
+  },
+  "log": {
+   "to": "文本",
+   "level": "文本",
+   "maxDays": "数字",
+   "disablePrintColor": "开关"
+  },
+  "auth": {
+   "method": "文本",
+   "additionalScopes": "列表",
+   "token": "文本",
+   "tokenSource": "对象",
+   "oidc": "对象"
+  },
+  "auth.tokenSource": {
+   "type": "文本",
+   "file": "对象"
+  },
+  "auth.tokenSource.file": {
+   "path": "文本"
+  },
+  "auth.oidc": {
+   "clientID": "文本",
+   "clientSecret": "文本",
+   "audience": "文本",
+   "scope": "文本",
+   "tokenEndpointURL": "文本",
+   "additionalEndpointParams": "对象",
+   "trustedCaFile": "文本",
+   "insecureSkipVerify": "开关",
+   "proxyURL": "文本"
+  },
+  "auth.oidc.additionalEndpointParams": {
+   "audience": "文本",
+   "var1": "文本"
+  },
+  "webServer": {
+   "addr": "文本",
+   "port": "数字",
+   "user": "文本",
+   "password": "文本",
+   "assetsDir": "文本",
+   "pprofEnable": "开关"
+  },
+  "transport": {
+   "dialServerTimeout": "数字",
+   "dialServerKeepalive": "数字",
+   "poolCount": "数字",
+   "tcpMux": "开关",
+   "tcpMuxKeepaliveInterval": "数字",
+   "protocol": "文本",
+   "connectServerLocalIP": "文本",
+   "proxyURL": "文本",
+   "quic": "对象",
+   "tls": "对象",
+   "heartbeatInterval": "数字",
+   "heartbeatTimeout": "数字"
+  },
+  "transport.quic": {
+   "keepalivePeriod": "数字",
+   "maxIdleTimeout": "数字",
+   "maxIncomingStreams": "数字"
+  },
+  "transport.tls": {
+   "enable": "开关",
+   "certFile": "文本",
+   "keyFile": "文本",
+   "trustedCaFile": "文本",
+   "serverName": "文本",
+   "disableCustomTLSFirstByte": "开关"
+  },
+  "virtualNet": {
+   "address": "文本"
+  },
+  "metadatas": {
+   "var1": "文本",
+   "var2": "文本"
+  },
+  "proxies.*": {
+   "name": "文本",
+   "type": "文本",
+   "enabled": "开关",
+   "localIP": "文本",
+   "localPort": "数字",
+   "transport": "对象",
+   "remotePort": "数字",
+   "loadBalancer": "对象",
+   "healthCheck": "对象",
+   "metadatas": "对象",
+   "httpUser": "文本",
+   "httpPassword": "文本",
+   "subdomain": "文本",
+   "customDomains": "列表",
+   "locations": "列表",
+   "routeByHTTPUser": "文本",
+   "hostHeaderRewrite": "文本",
+   "requestHeaders": "对象",
+   "responseHeaders": "对象",
+   "multiplexer": "文本",
+   "secretKey": "文本",
+   "allowUsers": "列表"
+  },
+  "proxies.*.transport": {
+   "bandwidthLimit": "文本",
+   "bandwidthLimitMode": "文本",
+   "useEncryption": "开关",
+   "useCompression": "开关",
+   "proxyProtocolVersion": "文本"
+  },
+  "proxies.*.loadBalancer": {
+   "group": "文本",
+   "groupKey": "文本"
+  },
+  "proxies.*.healthCheck": {
+   "type": "文本",
+   "timeoutSeconds": "数字",
+   "maxFailed": "数字",
+   "intervalSeconds": "数字",
+   "path": "文本",
+   "httpHeaders": "列表"
+  },
+  "proxies.*.metadatas": {
+   "var1": "文本",
+   "var2": "文本"
+  },
+  "proxies": {
+   "annotations": "对象",
+   "plugin": "对象",
+   "natTraversal": "对象"
+  },
+  "proxies.annotations": {
+   "key1": "文本"
+  },
+  "proxies.*.requestHeaders": {
+   "set": "对象"
+  },
+  "proxies.*.requestHeaders.set": {
+   "x-from-where": "文本"
+  },
+  "proxies.*.responseHeaders": {
+   "set": "对象"
+  },
+  "proxies.*.responseHeaders.set": {
+   "foo": "文本"
+  },
+  "proxies.plugin": {
+   "type": "文本",
+   "unixPath": "文本",
+   "httpUser": "文本",
+   "httpPassword": "文本",
+   "username": "文本",
+   "password": "文本",
+   "localPath": "文本",
+   "stripPrefix": "文本",
+   "localAddr": "文本",
+   "crtPath": "文本",
+   "keyPath": "文本",
+   "hostHeaderRewrite": "文本",
+   "requestHeaders": "对象"
+  },
+  "proxies.plugin.requestHeaders": {
+   "set": "对象"
+  },
+  "proxies.plugin.requestHeaders.set": {
+   "x-from-where": "文本"
+  },
+  "proxies.natTraversal": {
+   "disableAssistedAddrs": "开关"
+  },
+  "visitors.*": {
+   "name": "文本",
+   "type": "文本",
+   "serverName": "文本",
+   "secretKey": "文本",
+   "bindAddr": "文本",
+   "bindPort": "数字",
+   "serverUser": "文本",
+   "keepTunnelOpen": "开关",
+   "maxRetriesAnHour": "数字",
+   "minRetryInterval": "数字",
+   "fallbackTo": "文本",
+   "fallbackTimeoutMs": "数字"
+  },
+  "visitors": {
+   "natTraversal": "对象",
+   "plugin": "对象"
+  },
+  "visitors.natTraversal": {
+   "disableAssistedAddrs": "开关"
+  },
+  "visitors.plugin": {
+   "type": "文本",
+   "destinationIP": "文本"
+  }
+ },
+ "frps-native": {
+  "": {
+   "bindAddr": "文本",
+   "bindPort": "数字",
+   "kcpBindPort": "数字",
+   "quicBindPort": "数字",
+   "proxyBindAddr": "文本",
+   "transport": "对象",
+   "vhostHTTPPort": "数字",
+   "vhostHTTPSPort": "数字",
+   "vhostHTTPTimeout": "数字",
+   "tcpmuxHTTPConnectPort": "数字",
+   "tcpmuxPassthrough": "开关",
+   "webServer": "对象",
+   "enablePrometheus": "开关",
+   "log": "对象",
+   "detailedErrorsToClient": "开关",
+   "auth": "对象",
+   "userConnTimeout": "数字",
+   "allowPorts": "列表",
+   "maxPortsPerClient": "数字",
+   "subDomainHost": "文本",
+   "custom404Page": "文本",
+   "udpPacketSize": "数字",
+   "natholeAnalysisDataReserveHours": "数字",
+   "sshTunnelGateway": "对象",
+   "httpPlugins": "列表"
+  },
+  "transport": {
+   "quic": "对象",
+   "heartbeatTimeout": "数字",
+   "maxPoolCount": "数字",
+   "tcpMux": "开关",
+   "tcpMuxKeepaliveInterval": "数字",
+   "tcpKeepalive": "数字",
+   "tls": "对象"
+  },
+  "transport.quic": {
+   "keepalivePeriod": "数字",
+   "maxIdleTimeout": "数字",
+   "maxIncomingStreams": "数字"
+  },
+  "transport.tls": {
+   "force": "开关",
+   "certFile": "文本",
+   "keyFile": "文本",
+   "trustedCaFile": "文本"
+  },
+  "webServer": {
+   "addr": "文本",
+   "port": "数字",
+   "user": "文本",
+   "password": "文本",
+   "tls": "对象",
+   "assetsDir": "文本",
+   "pprofEnable": "开关"
+  },
+  "webServer.tls": {
+   "certFile": "文本",
+   "keyFile": "文本"
+  },
+  "log": {
+   "to": "文本",
+   "level": "文本",
+   "maxDays": "数字",
+   "disablePrintColor": "开关"
+  },
+  "auth": {
+   "method": "文本",
+   "additionalScopes": "列表",
+   "token": "文本",
+   "tokenSource": "对象",
+   "oidc": "对象"
+  },
+  "auth.tokenSource": {
+   "type": "文本",
+   "file": "对象"
+  },
+  "auth.tokenSource.file": {
+   "path": "文本"
+  },
+  "auth.oidc": {
+   "issuer": "文本",
+   "audience": "文本",
+   "skipExpiryCheck": "开关",
+   "skipIssuerCheck": "开关"
+  },
+  "sshTunnelGateway": {
+   "bindPort": "数字",
+   "privateKeyFile": "文本",
+   "autoGenPrivateKeyPath": "文本",
+   "authorizedKeysFile": "文本"
+  },
+  "httpPlugins.*": {
+   "name": "文本",
+   "addr": "文本",
+   "path": "文本",
+   "ops": "列表"
+  }
+ },
+ "suri-yaml": {
+  "": {
+   "suricata-version": "文本",
+   "vars": "对象",
+   "default-log-dir": "文本",
+   "stats": "对象",
+   "plugins": "文本",
+   "outputs": "列表",
+   "heartbeat": "文本",
+   "logging": "对象",
+   "af-packet": "列表",
+   "af-xdp": "列表",
+   "dpdk": "对象",
+   "pcap": "列表",
+   "pcap-file": "对象",
+   "app-layer": "对象",
+   "asn1-max-frames": "数字",
+   "datasets": "对象",
+   "security": "对象",
+   "coredump": "对象",
+   "host-mode": "文本",
+   "unix-command": "对象",
+   "defaultmagic-file": "文本",
+   "legacy": "对象",
+   "exception-policy": "文本",
+   "engine-analysis": "对象",
+   "pcre": "对象",
+   "host-os-policy": "对象",
+   "defrag": "对象",
+   "flow": "对象",
+   "vlan": "对象",
+   "livedev": "对象",
+   "flow-timeouts": "对象",
+   "stream": "对象",
+   "host": "对象",
+   "decoder": "对象",
+   "detect": "对象",
+   "mpm-algo": "文本",
+   "spm-algo": "文本",
+   "threading": "对象",
+   "profiling": "对象",
+   "nfq": "文本",
+   "nflog": "列表",
+   "capture": "文本",
+   "netmap": "列表",
+   "pfring": "列表",
+   "ipfw": "文本",
+   "napatech": "对象",
+   "default-rule-path": "文本",
+   "rule-files": "列表",
+   "classification-file": "文本",
+   "reference-config-file": "文本",
+   "firewall": "文本"
+  },
+  "vars": {
+   "address-groups": "对象",
+   "port-groups": "对象"
+  },
+  "vars.address-groups": {
+   "HOME_NET": "文本",
+   "EXTERNAL_NET": "文本",
+   "HTTP_SERVERS": "文本",
+   "SMTP_SERVERS": "文本",
+   "SQL_SERVERS": "文本",
+   "DNS_SERVERS": "文本",
+   "TELNET_SERVERS": "文本",
+   "AIM_SERVERS": "文本",
+   "DC_SERVERS": "文本",
+   "DNP3_SERVER": "文本",
+   "DNP3_CLIENT": "文本",
+   "MODBUS_CLIENT": "文本",
+   "MODBUS_SERVER": "文本",
+   "ENIP_CLIENT": "文本",
+   "ENIP_SERVER": "文本"
+  },
+  "vars.port-groups": {
+   "HTTP_PORTS": "文本",
+   "SHELLCODE_PORTS": "文本",
+   "ORACLE_PORTS": "数字",
+   "SSH_PORTS": "数字",
+   "DNP3_PORTS": "数字",
+   "MODBUS_PORTS": "数字",
+   "FILE_DATA_PORTS": "文本",
+   "FTP_PORTS": "数字",
+   "GENEVE_PORTS": "数字",
+   "VXLAN_PORTS": "数字",
+   "TEREDO_PORTS": "数字",
+   "SIP_PORTS": "文本"
+  },
+  "stats": {
+   "enabled": "开关",
+   "interval": "数字",
+   "exception-policy": "文本"
+  },
+  "outputs.*": {
+   "fast": "对象",
+   "eve-log": "对象",
+   "tls-store": "对象",
+   "pcap-log": "对象",
+   "alert-debug": "对象",
+   "stats": "对象",
+   "file-store": "对象",
+   "tcp-data": "对象",
+   "http-body-data": "对象",
+   "lua": "对象"
+  },
+  "outputs.*.fast": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关"
+  },
+  "outputs.*.eve-log": {
+   "enabled": "文本",
+   "filetype": "文本",
+   "filename": "文本",
+   "pcap-file": "开关",
+   "community-id": "开关",
+   "community-id-seed": "数字",
+   "xff": "对象",
+   "types": "列表"
+  },
+  "outputs.*.eve-log.xff": {
+   "enabled": "开关",
+   "mode": "文本",
+   "deployment": "文本",
+   "header": "文本"
+  },
+  "outputs.*.eve-log.types.*": {
+   "alert": "对象",
+   "frame": "对象",
+   "anomaly": "对象",
+   "http": "对象",
+   "dns": "文本",
+   "mdns": "文本",
+   "tls": "对象",
+   "files": "对象",
+   "smtp": "文本",
+   "smb": "文本",
+   "arp": "对象",
+   "dhcp": "对象",
+   "mqtt": "文本",
+   "pgsql": "对象",
+   "stats": "对象"
+  },
+  "outputs.*.eve-log.types.*.alert": {
+   "tagged-packets": "开关"
+  },
+  "outputs.*.eve-log.types.*.frame": {
+   "enabled": "开关"
+  },
+  "outputs.*.eve-log.types.*.anomaly": {
+   "enabled": "开关",
+   "types": "文本"
+  },
+  "outputs.*.eve-log.types.*.http": {
+   "extended": "开关"
+  },
+  "outputs.*.eve-log.types.*.tls": {
+   "extended": "开关"
+  },
+  "outputs.*.eve-log.types.*.files": {
+   "force-magic": "开关"
+  },
+  "outputs.*.eve-log.types.*.arp": {
+   "enabled": "开关"
+  },
+  "outputs.*.eve-log.types.*.dhcp": {
+   "enabled": "开关",
+   "extended": "开关"
+  },
+  "outputs.*.eve-log.types.*.pgsql": {
+   "enabled": "开关"
+  },
+  "outputs.*.eve-log.types.*.stats": {
+   "totals": "开关",
+   "threads": "开关",
+   "deltas": "开关"
+  },
+  "outputs.*.tls-store": {
+   "enabled": "开关"
+  },
+  "outputs.*.pcap-log": {
+   "enabled": "开关",
+   "filename": "文本",
+   "limit": "文本",
+   "max-files": "数字",
+   "compression": "文本",
+   "mode": "文本",
+   "use-stream-depth": "开关",
+   "honor-pass-rules": "开关"
+  },
+  "outputs.*.alert-debug": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关"
+  },
+  "outputs.*.stats": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关",
+   "totals": "开关",
+   "threads": "开关"
+  },
+  "outputs.*.file-store": {
+   "version": "数字",
+   "enabled": "开关",
+   "xff": "对象"
+  },
+  "outputs.*.file-store.xff": {
+   "enabled": "开关",
+   "mode": "文本",
+   "deployment": "文本",
+   "header": "文本"
+  },
+  "outputs.*.tcp-data": {
+   "enabled": "开关",
+   "type": "文本",
+   "filename": "文本"
+  },
+  "outputs.*.http-body-data": {
+   "enabled": "开关",
+   "type": "文本",
+   "filename": "文本"
+  },
+  "outputs.*.lua": {
+   "enabled": "开关",
+   "scripts": "文本"
+  },
+  "logging": {
+   "default-log-level": "文本",
+   "default-output-filter": "文本",
+   "outputs": "列表"
+  },
+  "logging.outputs.*": {
+   "console": "对象",
+   "file": "对象",
+   "syslog": "对象"
+  },
+  "logging.outputs.*.console": {
+   "enabled": "开关"
+  },
+  "logging.outputs.*.file": {
+   "enabled": "开关",
+   "level": "文本",
+   "filename": "文本"
+  },
+  "logging.outputs.*.syslog": {
+   "enabled": "开关",
+   "facility": "文本",
+   "format": "文本"
+  },
+  "af-packet.*": {
+   "interface": "文本",
+   "cluster-id": "数字",
+   "cluster-type": "文本",
+   "defrag": "开关"
+  },
+  "af-xdp.*": {
+   "interface": "文本"
+  },
+  "dpdk": {
+   "eal-params": "对象",
+   "interfaces": "列表"
+  },
+  "dpdk.eal-params": {
+   "proc-type": "文本"
+  },
+  "dpdk.interfaces.*": {
+   "interface": "文本",
+   "threads": "文本",
+   "promisc": "开关",
+   "multicast": "开关",
+   "checksum-checks": "开关",
+   "checksum-checks-offload": "开关",
+   "mtu": "数字",
+   "vlan-strip-offload": "开关",
+   "mempool-size": "文本",
+   "mempool-cache-size": "文本",
+   "rx-descriptors": "文本",
+   "tx-descriptors": "文本",
+   "copy-mode": "文本",
+   "copy-iface": "文本",
+   "rss-hash-functions": "文本",
+   "linkup-timeout": "数字"
+  },
+  "pcap.*": {
+   "interface": "文本"
+  },
+  "pcap-file": {
+   "checksum-checks": "文本"
+  },
+  "app-layer": {
+   "protocols": "对象"
+  },
+  "app-layer.protocols": {
+   "telnet": "对象",
+   "rfb": "对象",
+   "mqtt": "对象",
+   "krb5": "对象",
+   "bittorrent-dht": "对象",
+   "snmp": "对象",
+   "ike": "对象",
+   "tls": "对象",
+   "pgsql": "对象",
+   "dcerpc": "对象",
+   "ftp": "对象",
+   "websocket": "文本",
+   "rdp": "文本",
+   "ssh": "对象",
+   "doh2": "对象",
+   "http2": "对象",
+   "smtp": "对象",
+   "imap": "对象",
+   "pop3": "对象",
+   "smb": "对象",
+   "nfs": "对象",
+   "tftp": "对象",
+   "dns": "对象",
+   "http": "对象",
+   "modbus": "对象",
+   "dnp3": "对象",
+   "enip": "对象",
+   "ntp": "对象",
+   "quic": "对象",
+   "dhcp": "对象",
+   "sip": "文本",
+   "ldap": "对象",
+   "mdns": "对象"
+  },
+  "app-layer.protocols.telnet": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.rfb": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.rfb.detection-ports": {
+   "dp": "文本"
+  },
+  "app-layer.protocols.mqtt": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.krb5": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.bittorrent-dht": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.snmp": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.ike": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.tls": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.tls.detection-ports": {
+   "dp": "数字"
+  },
+  "app-layer.protocols.pgsql": {
+   "enabled": "开关",
+   "stream-depth": "数字"
+  },
+  "app-layer.protocols.dcerpc": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.ftp": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.ssh": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.doh2": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.http2": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.smtp": {
+   "enabled": "开关",
+   "raw-extraction": "开关",
+   "mime": "对象",
+   "inspected-tracker": "对象"
+  },
+  "app-layer.protocols.smtp.mime": {
+   "decode-mime": "开关",
+   "decode-base64": "开关",
+   "decode-quoted-printable": "开关",
+   "header-value-depth": "数字",
+   "extract-urls": "开关",
+   "body-md5": "开关"
+  },
+  "app-layer.protocols.smtp.inspected-tracker": {
+   "content-limit": "数字",
+   "content-inspect-min-size": "数字",
+   "content-inspect-window": "数字"
+  },
+  "app-layer.protocols.imap": {
+   "enabled": "文本"
+  },
+  "app-layer.protocols.pop3": {
+   "enabled": "开关",
+   "detection-ports": "对象",
+   "stream-depth": "数字"
+  },
+  "app-layer.protocols.pop3.detection-ports": {
+   "dp": "数字"
+  },
+  "app-layer.protocols.smb": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.smb.detection-ports": {
+   "dp": "文本"
+  },
+  "app-layer.protocols.nfs": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.tftp": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.dns": {
+   "tcp": "对象",
+   "udp": "对象"
+  },
+  "app-layer.protocols.dns.tcp": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.dns.tcp.detection-ports": {
+   "dp": "数字"
+  },
+  "app-layer.protocols.dns.udp": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.dns.udp.detection-ports": {
+   "dp": "数字"
+  },
+  "app-layer.protocols.http": {
+   "enabled": "开关",
+   "libhtp": "对象"
+  },
+  "app-layer.protocols.http.libhtp": {
+   "default-config": "对象",
+   "server-config": "文本"
+  },
+  "app-layer.protocols.http.libhtp.default-config": {
+   "personality": "文本",
+   "request-body-limit": "文本",
+   "response-body-limit": "文本",
+   "request-body-minimal-inspect-size": "文本",
+   "request-body-inspect-window": "文本",
+   "response-body-minimal-inspect-size": "文本",
+   "response-body-inspect-window": "文本",
+   "response-body-decompress-layer-limit": "数字",
+   "http-body-inline": "文本",
+   "swf-decompression": "对象",
+   "double-decode-path": "开关",
+   "double-decode-query": "开关"
+  },
+  "app-layer.protocols.http.libhtp.default-config.swf-decompression": {
+   "enabled": "开关",
+   "type": "文本",
+   "compress-depth": "文本",
+   "decompress-depth": "文本"
+  },
+  "app-layer.protocols.modbus": {
+   "enabled": "开关",
+   "detection-ports": "对象",
+   "stream-depth": "数字"
+  },
+  "app-layer.protocols.modbus.detection-ports": {
+   "dp": "数字"
+  },
+  "app-layer.protocols.dnp3": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.dnp3.detection-ports": {
+   "dp": "数字"
+  },
+  "app-layer.protocols.enip": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.enip.detection-ports": {
+   "dp": "数字",
+   "sp": "数字"
+  },
+  "app-layer.protocols.ntp": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.quic": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.dhcp": {
+   "enabled": "开关"
+  },
+  "app-layer.protocols.ldap": {
+   "tcp": "对象",
+   "udp": "对象"
+  },
+  "app-layer.protocols.ldap.tcp": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.ldap.tcp.detection-ports": {
+   "dp": "文本"
+  },
+  "app-layer.protocols.ldap.udp": {
+   "enabled": "开关",
+   "detection-ports": "对象"
+  },
+  "app-layer.protocols.ldap.udp.detection-ports": {
+   "dp": "文本"
+  },
+  "app-layer.protocols.mdns": {
+   "enabled": "开关"
+  },
+  "datasets": {
+   "defaults": "文本",
+   "limits": "文本",
+   "rules": "文本"
+  },
+  "security": {
+   "limit-noproc": "开关",
+   "landlock": "对象",
+   "lua": "文本"
+  },
+  "security.landlock": {
+   "enabled": "开关",
+   "directories": "对象"
+  },
+  "security.landlock.directories": {
+   "read": "列表"
+  },
+  "coredump": {
+   "max-dump": "文本"
+  },
+  "unix-command": {
+   "enabled": "文本"
+  },
+  "legacy": {
+   "uricontent": "文本"
+  },
+  "engine-analysis": {
+   "rules-fast-pattern": "开关",
+   "rules": "开关"
+  },
+  "pcre": {
+   "match-limit": "数字",
+   "match-limit-recursion": "数字"
+  },
+  "host-os-policy": {
+   "windows": "列表",
+   "bsd": "列表",
+   "bsd-right": "列表",
+   "old-linux": "列表",
+   "linux": "列表",
+   "old-solaris": "列表",
+   "solaris": "列表",
+   "hpux10": "列表",
+   "hpux11": "列表",
+   "irix": "列表",
+   "macos": "列表",
+   "vista": "列表",
+   "windows2k3": "列表"
+  },
+  "defrag": {
+   "memcap": "文本",
+   "hash-size": "数字",
+   "trackers": "数字",
+   "max-frags": "数字",
+   "prealloc": "开关",
+   "timeout": "数字"
+  },
+  "flow": {
+   "memcap": "文本",
+   "hash-size": "数字",
+   "prealloc": "数字",
+   "emergency-recovery": "数字"
+  },
+  "vlan": {
+   "use-for-tracking": "开关"
+  },
+  "livedev": {
+   "use-for-tracking": "开关"
+  },
+  "flow-timeouts": {
+   "default": "对象",
+   "tcp": "对象",
+   "udp": "对象",
+   "icmp": "对象"
+  },
+  "flow-timeouts.default": {
+   "new": "数字",
+   "established": "数字",
+   "closed": "数字",
+   "bypassed": "数字",
+   "emergency-new": "数字",
+   "emergency-established": "数字",
+   "emergency-closed": "数字",
+   "emergency-bypassed": "数字"
+  },
+  "flow-timeouts.tcp": {
+   "new": "数字",
+   "established": "数字",
+   "closed": "数字",
+   "bypassed": "数字",
+   "emergency-new": "数字",
+   "emergency-established": "数字",
+   "emergency-closed": "数字",
+   "emergency-bypassed": "数字"
+  },
+  "flow-timeouts.udp": {
+   "new": "数字",
+   "established": "数字",
+   "bypassed": "数字",
+   "emergency-new": "数字",
+   "emergency-established": "数字",
+   "emergency-bypassed": "数字"
+  },
+  "flow-timeouts.icmp": {
+   "new": "数字",
+   "established": "数字",
+   "bypassed": "数字",
+   "emergency-new": "数字",
+   "emergency-established": "数字",
+   "emergency-bypassed": "数字"
+  },
+  "stream": {
+   "memcap": "文本",
+   "checksum-validation": "开关",
+   "inline": "文本",
+   "reassembly": "对象"
+  },
+  "stream.reassembly": {
+   "urgent": "对象",
+   "memcap": "文本",
+   "depth": "文本",
+   "toserver-chunk-size": "数字",
+   "toclient-chunk-size": "数字",
+   "randomize-chunk-size": "开关"
+  },
+  "stream.reassembly.urgent": {
+   "policy": "文本",
+   "oob-limit-policy": "文本"
+  },
+  "host": {
+   "hash-size": "数字",
+   "prealloc": "数字",
+   "memcap": "文本"
+  },
+  "decoder": {
+   "teredo": "对象",
+   "vxlan": "对象",
+   "geneve": "对象",
+   "recursion-level": "对象"
+  },
+  "decoder.teredo": {
+   "enabled": "开关",
+   "ports": "文本"
+  },
+  "decoder.vxlan": {
+   "enabled": "开关",
+   "ports": "文本"
+  },
+  "decoder.geneve": {
+   "enabled": "开关",
+   "ports": "文本"
+  },
+  "decoder.recursion-level": {
+   "use-for-tracking": "开关"
+  },
+  "detect": {
+   "profile": "文本",
+   "custom-values": "对象",
+   "sgh-mpm-context": "文本",
+   "sgh-mpm-caching": "开关",
+   "sgh-mpm-caching-path": "文本",
+   "prefilter": "对象",
+   "grouping": "文本",
+   "thresholds": "对象",
+   "profiling": "对象"
+  },
+  "detect.custom-values": {
+   "toclient-groups": "数字",
+   "toserver-groups": "数字"
+  },
+  "detect.prefilter": {
+   "default": "文本"
+  },
+  "detect.thresholds": {
+   "hash-size": "数字",
+   "memcap": "文本",
+   "cache": "文本"
+  },
+  "detect.profiling": {
+   "grouping": "对象"
+  },
+  "detect.profiling.grouping": {
+   "dump-to-disk": "开关",
+   "include-rules": "开关",
+   "include-mpm-stats": "开关"
+  },
+  "threading": {
+   "set-cpu-affinity": "开关",
+   "autopin": "开关",
+   "cpu-affinity": "对象",
+   "detect-thread-ratio": "数字"
+  },
+  "threading.cpu-affinity": {
+   "management-cpu-set": "对象",
+   "receive-cpu-set": "对象",
+   "worker-cpu-set": "对象"
+  },
+  "threading.cpu-affinity.management-cpu-set": {
+   "cpu": "列表"
+  },
+  "threading.cpu-affinity.receive-cpu-set": {
+   "cpu": "列表"
+  },
+  "threading.cpu-affinity.worker-cpu-set": {
+   "cpu": "列表",
+   "mode": "文本",
+   "prio": "对象",
+   "interface-specific-cpu-set": "列表"
+  },
+  "threading.cpu-affinity.worker-cpu-set.prio": {
+   "low": "列表",
+   "medium": "列表",
+   "high": "列表",
+   "default": "文本"
+  },
+  "threading.cpu-affinity.worker-cpu-set.interface-specific-cpu-set.*": {
+   "interface": "文本",
+   "cpu": "列表",
+   "mode": "文本",
+   "prio": "对象"
+  },
+  "threading.cpu-affinity.worker-cpu-set.interface-specific-cpu-set.*.prio": {
+   "high": "列表",
+   "default": "文本"
+  },
+  "profiling": {
+   "rules": "对象",
+   "keywords": "对象",
+   "prefilter": "对象",
+   "rulegroups": "对象",
+   "packets": "对象",
+   "locks": "对象",
+   "pcap-log": "对象"
+  },
+  "profiling.rules": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关",
+   "limit": "数字",
+   "json": "文本"
+  },
+  "profiling.keywords": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关"
+  },
+  "profiling.prefilter": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关"
+  },
+  "profiling.rulegroups": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关"
+  },
+  "profiling.packets": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关",
+   "csv": "对象"
+  },
+  "profiling.packets.csv": {
+   "enabled": "开关",
+   "filename": "文本"
+  },
+  "profiling.locks": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关"
+  },
+  "profiling.pcap-log": {
+   "enabled": "开关",
+   "filename": "文本",
+   "append": "开关"
+  },
+  "nflog.*": {
+   "group": "文本",
+   "buffer-size": "数字",
+   "qthreshold": "数字",
+   "qtimeout": "数字",
+   "max-size": "数字"
+  },
+  "netmap.*": {
+   "interface": "文本"
+  },
+  "pfring.*": {
+   "interface": "文本",
+   "threads": "文本",
+   "cluster-id": "数字",
+   "cluster-type": "文本"
+  },
+  "napatech": {
+   "streams": "列表",
+   "enable-stream-stats": "开关",
+   "auto-config": "开关",
+   "hardware-bypass": "开关",
+   "inline": "开关",
+   "ports": "列表",
+   "hashmode": "文本"
+  }
+ }
+}

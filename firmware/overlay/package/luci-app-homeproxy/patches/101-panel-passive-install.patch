@@ -1,0 +1,13 @@
+--- a/root/etc/uci-defaults/luci-homeproxy
++++ b/root/etc/uci-defaults/luci-homeproxy
+@@ -2,6 +2,10 @@
+ 
+ [ -f "/www/luci-static/resources/icons/loading.gif" ] && \
+ 	sed -i "s,/loading.svg,/loading.gif,g" "/www/luci-static/resources/view/homeproxy/status.js"
++
++if [ -x /usr/libexec/openwrt-panel-runtime ] && /usr/libexec/openwrt-panel-runtime managed homeproxy; then
++	exit 0
++fi
+ 
+ uci -q batch <<-EOF >"/dev/null"
+ 	delete firewall.homeproxy_pre

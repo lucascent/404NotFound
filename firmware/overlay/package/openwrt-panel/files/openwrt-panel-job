@@ -1,0 +1,94 @@
+#!/bin/sh
+# Private worker for panel operations. Only the schema-validating caller is in rpcd's ACL.
+set -eu
+umask 077
+PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin
+export PATH
+verb=$1 id=$2
+shift 2
+case "$id" in ''|*[!a-z0-9_-]*) exit 2;; esac
+base=/tmp/openwrt-panel-jobs
+dir=$base/$id
+case "$verb" in
+ worker)
+   # A separate session owns the child and any subprocesses (e.g. Flent runners).
+   ticks=$(awk '{print $22}' /proc/$$/stat)
+   printf '%s %s\n' "$$" "$ticks" > "$dir/owner.tmp"
+   mv "$dir/owner.tmp" "$dir/owner"
+   cd "$dir/output"
+   finish() {
+     printf '%s\n' "$1" > "$dir/code.tmp"
+     mv "$dir/code.tmp" "$dir/code"
+   }
+   stopped=0
+   if [ "$id" = tcp-capture ]; then
+     trap 'stopped=1' TERM INT
+   else
+     trap 'finish 143; exit 143' TERM INT
+   fi
+   # Bound output retained on a router. Limit applies to files created by this job.
+   ulimit -f 32768
+   "$@" > "$dir/log" 2>&1 & child=$!
+   result=0
+   if [ "$stopped" = 1 ]; then kill -TERM "$child" 2>/dev/null || :; fi
+   wait "$child" || result=$?
+   if [ "$id" = tcp-capture ]; then
+     # A signal can interrupt wait before tcpdump flushes and closes its savefile.
+     if [ "$stopped" = 1 ]; then wait "$child" 2>/dev/null || :; result=143; fi
+     if { [ "$result" = 0 ] || [ "$result" = 143 ]; } && [ -f .capture.part ] && [ "$(wc -c < .capture.part)" -ge 24 ]; then
+       mv .capture.part capture.pcap
+     else
+       rm -f .capture.part
+       [ "$result" != 0 ] || result=1
+     fi
+   fi
+   if [ "$id" = flent-run ] && [ "$result" = 0 ]; then
+     set -- "$dir"/output/*.flent.gz
+     [ -s "$1" ] || { echo 'Flent 未生成结果文件。' >> "$dir/log"; result=1; }
+   fi
+   finish "$result"
+   exit 0;;
+esac
+if [ "$verb" = status ] && [ ! -d "$dir" ]; then echo idle; exit 0; fi
+mkdir -p "$dir"
+exec 9>"$dir/lock"
+flock -x 9
+alive() {
+  [ -s "$dir/owner" ] && read -r pid ticks < "$dir/owner" && [ -r "/proc/$pid/stat" ] &&
+  [ "$(awk '$3 != "Z" {print $22}' "/proc/$pid/stat" 2>/dev/null)" = "$ticks" ]
+}
+case "$verb" in
+ start)
+   if alive && [ ! -f "$dir/code" ]; then echo '此操作仍在运行。' >&2; exit 1; fi
+   command -v "$1" >/dev/null || { echo "设备未安装 $1" >&2; exit 1; }
+   rm -f "$dir/owner" "$dir/code" "$dir/log"
+   rm -rf "$dir/output"
+   mkdir -m 700 "$dir/output"
+   setsid "$0" worker "$id" "$@" </dev/null >/dev/null 2>&1 9>&- &
+   i=0
+   while [ ! -s "$dir/owner" ] && [ "$i" -lt 3 ]; do sleep 1; i=$((i+1)); done
+   [ -s "$dir/owner" ] || { echo '工作进程未能启动。' >&2; exit 1; }
+   echo started;;
+ status)
+   # The worker publishes its exit code before exiting. Recheck it after alive
+   # so that a job which finished during the process lookup is reported correctly.
+   if [ ! -f "$dir/code" ] && alive; then echo running
+   elif [ -f "$dir/code" ]; then printf 'done %s\n' "$(cat "$dir/code")"
+   elif [ -f "$dir/owner" ]; then echo 'done 1'
+   else echo idle; fi
+   [ ! -f "$dir/log" ] || tail -c "${1:-32000}" "$dir/log"
+   ;;
+ stop)
+   if alive && [ ! -f "$dir/code" ]; then
+     # BusyBox kill accepts a negative process group directly. Passing "--"
+     # can both signal the group and report an error for the extra argument.
+     if ! /bin/kill -TERM "-$pid" 2>/dev/null && alive && [ ! -f "$dir/code" ]; then
+       echo '无法停止工作进程。' >&2; exit 1
+     fi
+     i=0
+     while alive && [ "$i" -lt 3 ]; do sleep 1; i=$((i+1)); done
+     if alive; then /bin/kill -KILL "-$pid" 2>/dev/null || :; fi
+     [ -f "$dir/code" ] || echo 143 > "$dir/code"
+   fi;;
+ *) exit 2;;
+esac

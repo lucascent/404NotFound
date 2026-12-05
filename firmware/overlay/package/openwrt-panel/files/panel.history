@@ -1,0 +1,406 @@
+#!/usr/bin/ucode
+'use strict';
+
+import * as fs from 'fs';
+import { connect } from 'ubus';
+import { sha256 } from 'digest';
+import { openStore, summary, baselineSize, fingerprint, defaultMode, allowed, uciPackage, iso, randomToken, privateDirectory } from '/usr/share/openwrt-panel/openwrt-panel-history-store.uc';
+import { restoreRequest, reconcile as reconcileRestore } from '/usr/share/openwrt-panel/openwrt-panel-history-restore.uc';
+
+import {events,execute as checkedExecute,withLock as withServiceLock} from '/usr/share/openwrt-panel/openwrt-panel-service-guard.uc';
+
+const methods = {
+	list:{offset:0,limit:0,metaId:''}, check:{}, get:{id:'',side:'',path:'',offset:0,fingerprint:''}, baseline:{},
+	export:{id:'',release:''},
+	record:{phase:'',token:'',txn:'',page:'',tab:'',object:'',path:'',configs:[],paths:[],guardToken:'',guardChoice:''},
+	restore:{phase:'',token:'',id:'',path:'',expected:'',newAddress:'',newOrigin:'',guardToken:'',guardChoice:''}
+};
+// rpcd only passes declared fields to executable plugins; the HTTP bridge itself supplies the session.
+for (let name in methods) methods[name].ubus_rpc_session = '';
+function reply(data) { print(sprintf('%J',data),'\n'); }
+if (ARGV[0] == 'list') { reply(methods); exit(0); }
+
+const uptime = () => int(split(fs.readfile('/proc/uptime') || '0','.')[0]);
+const bootId = () => trim(fs.readfile('/proc/sys/kernel/random/boot_id') || '');
+const exportDir = '/tmp/openwrt-panel-history-export', lockPath='/var/lock/openwrt-panel-history.lock';
+function sweepExports() {
+	for (let n in fs.lsdir(exportDir) || []) {
+		if (!match(n,/^[a-f0-9]{32}\.(tar\.gz|owner|work)$/)) continue;
+		const file = exportDir + '/' + n, st = fs.lstat(file);
+		if (!st || time()-st.mtime<300) continue;
+		if (st.type=='directory' && match(n,/\.work$/)) system(['/bin/rm','-rf',file]);
+		else fs.unlink(file);
+	}
+}
+if (ARGV[0] == 'sweep') {
+	const guard=fs.open(lockPath,'ae',0600);
+	if (guard && guard.lock('x')) { sweepExports(); guard.close(); }
+	exit(0);
+}
+
+function checkedToken(token) {
+	if (type(token) != 'string' || !match(token,/^[A-Za-z0-9_-]{12,80}$/)) die('invalid');
+	return token;
+}
+
+function safeLabel(value, max) {
+	if (type(value) != 'string' || length(value) > max || match(value,/[[:cntrl:]]/)) return null;
+	return length(value) ? value : null;
+}
+
+function metaFor(input,user) {
+	let result = {user};
+	for (let name in ['page','tab','object']) {
+		const val = safeLabel(input[name],name == 'object' ? 160 : 80);
+		if (val) result[name] = val;
+	}
+	return result;
+}
+
+function buildInfo() {
+	let cfg = {};
+	for (let line in split(fs.readfile('/usr/lib/os-release') || '', '\n')) {
+		let m = match(line,/^(OPENWRT_RELEASE|OPENWRT_BUILD_DATE|PRETTY_NAME)="?([^"]*)"?$/);
+		if (m) cfg[m[1]]=m[2];
+	}
+	const version = trim(fs.readfile('/usr/share/openwrt-panel/history-version') || '');
+	return {version:version || 'unknown',panel:'openwrt-panel '+(version || 'unknown'),
+		firmware:cfg.OPENWRT_RELEASE||cfg.PRETTY_NAME||'OpenWrt',
+		builtAt:cfg.OPENWRT_BUILD_DATE ? iso(int(cfg.OPENWRT_BUILD_DATE)) : null,createdAt:iso(time())};
+}
+
+let lock, db, session = {sid:null,user:null}, bus, workingDir;
+const nativeCall = (method,args) => {
+	bus ||= connect();
+	if (!bus) return {error:'io',code:10};
+	bus.call('uci',method,{...args,ubus_rpc_session:session.sid});
+	const code=bus.error(true);
+	if (code) return {error:'uci',code};
+	return {ok:true};
+};
+
+function snapshotResult(reason) {
+	let state = db.getState();
+	return {baselineAvailable:!!state.baseline,warning:state.warning,reason:state.origin || reason};
+}
+function initialize(origin) {
+	let state=db.getState();
+	if (state.origin) return;
+	const snap = db.capture();
+	state.origin = origin; state.head = snap.fingerprint;
+	if (origin == 'firstboot') state.baseline = { ...buildInfo(),fingerprint:snap.fingerprint,size:baselineSize(snap.manifest) };
+	if (!db.flush()) {
+		db.load(); state=db.getState();
+		state.origin = origin == 'firstboot' ? 'quota' : origin;
+		state.warning='quota'; state.skipped=snap.fingerprint;
+		if (!db.flush()) die('quota');
+	}
+}
+function entryView(entry, currentId) {
+	let view = { ...entry }; delete view.before; delete view.after; delete view.transaction;
+	if (entry.id == currentId) view.current=true;
+	return view;
+}
+function append(kind,before,after,details) {
+	let eventOnly=kind in ['password','service'];
+	let state=db.getState(), desc = eventOnly ? {count:0,terms:[],paths:[]} : summary(before,after, db.contents);
+	const id='v'+(++state.seq);
+	const entry = {...details,id,time:details.time || iso(time()),kind,summary:desc};
+	if (!eventOnly) {
+		entry.before=db.ref(before); entry.after=db.ref(after);
+		if (kind != 'rollback') state.head=entry.after;
+	}
+	unshift(state.entries,entry);
+	if (!eventOnly) {state.warning=null; state.skipped=null;}
+	if (!db.flush(id)) return db.warn(eventOnly ? null : fingerprint(after));
+	return {id};
+}
+function drainServiceEvents() {
+	for (let path in fs.glob(events+'/*.json')||[]) {
+		const id=match(fs.basename(path),/^([0-9a-f]{32})\.json$/)?.[1];
+		if (!id) continue;
+		const e=json(fs.readfile(path));
+		if (e.transaction!=id || type(e.peers)!='array') continue;
+		if (!length(filter(db.getState().entries,x=>x.kind=='service' && x.transaction==id)) &&
+		    !append('service',{}, {},e).id) break;
+		fs.unlink(path);
+	}
+}
+function priorManifest() {
+	const s=db.getState(); return s.head && s.manifests[s.head]?.paths;
+}
+function observe(snap) {
+	let s=db.getState(), prior=priorManifest();
+	if (s.head==snap.fingerprint || s.skipped==snap.fingerprint) return {};
+	if (!prior) {
+		s.head=snap.fingerprint;s.warning=null;s.skipped=null;
+		if (!db.flush()) return db.warn(snap.fingerprint);
+		return {};
+	}
+	return append('external',prior,snap.manifest,{});
+}
+function saveRestore(before,after,meta,kind) {
+	meta = {...(meta || {})};
+	if (meta.token) {
+		meta.transaction=sha256(meta.token); delete meta.token; delete meta.txn;
+		const seen=filter(db.getState().entries,e=>e.transaction==meta.transaction)[0];
+		if (seen) return {id:seen.id};
+	}
+	return append(kind||'restore',before.manifest || before,after.manifest || after,meta);
+}
+function api() {
+	return {
+		snapshot:(id,side)=>db.info(id,side), captureCurrent:()=>db.capture(), contents:db.contents, writeContents:db.writeContents,
+		recordRestore:saveRestore, pin:db.pin, unpin:db.unpin, session, allowed, uciPackage, mode:defaultMode, now:time,
+		getRestore:()=>db.getState().restore,
+		putRestore:(journal)=>{ db.getState().restore=journal;return true; }, flush:db.flush
+	};
+}
+function pageOf(rows,start,limit) {
+	let take=[], bytes=0;
+	for (let i=start; i<length(rows) && length(take)<limit; i++) {
+		const n=length(sprintf('%J',rows[i]));
+		if (length(take) && bytes+n>100000) break;
+		push(take,rows[i]);bytes+=n;
+	}
+	return {items:take,next:start+length(take)<length(rows) ? start+length(take) : null};
+}
+
+
+function comparable(manifest,paths,other) {
+	for (let p in paths) if (manifest[p]!=other[p]) return false;
+	return true;
+}
+function resolvePending(force) {
+	let state=db.getState(), pending=state.pending;
+	if (!pending) return false;
+	if (!force && pending.boot == bootId() && uptime() < pending.until+1) return true;
+	const snap = db.capture(), before=state.manifests[pending.before].paths;
+	state.pending=null;
+	if (!pending.after) {
+		// A prepared transaction never reached apply, or apply failed before touching the device.
+		if (!db.flush()) die('quota');
+		return false;
+	}
+	const attempted = state.manifests[pending.after].paths, accepted = pending.confirmed != null || comparable(snap.manifest,pending.paths,attempted);
+	const info = {...pending.details,time:iso(pending.started)};
+	if (accepted && pending.confirmed != null) info.confirmed=pending.confirmed;
+	const result=append(accepted?'save':'rollback',before,attempted,info);
+	if (result.warning && db.getState().pending) { db.getState().pending=null; if (!db.flush()) die('quota'); }
+	return false;
+}
+function active() {
+	if (reconcileRestore(api())) return true;
+	return resolvePending(false);
+}
+
+function record(input) {
+	let phase=input.phase, state=db.getState(), token=input.token||input.txn;
+	const details=metaFor(input,session.user);
+	if (phase == 'file' || phase == 'password') {
+		const paths=input.paths || [];
+		if (input.path) push(paths,input.path);
+		for (let p in paths) if (!allowed(p)) die('invalid');
+		if (active()) die('busy');
+		if (phase=='password') return append('password',{}, {},details);
+		const snap=db.capture(), prior=priorManifest();
+		if (!prior) return observe(snap);
+		if (length(paths)) {
+			// Attribute only the files written by this operation. Concurrent edits become an external entry.
+			let other={...snap.manifest};
+			for (let p in paths) { if (prior[p]) other[p]=prior[p]; else delete other[p]; }
+			if (fingerprint(other)!=fingerprint(prior)) observe({manifest:other,fingerprint:db.ref(other)});
+		}
+		const tracked=priorManifest();
+		if (!tracked || fingerprint(tracked)==snap.fingerprint) return {};
+		return append('file',tracked,snap.manifest,details);
+	}
+	checkedToken(token);
+	if (phase=='prepare') {
+		if (active()) {
+			let p=db.getState().pending;
+			if (p?.token==token && p.user==session.user) return {token,txn:token};
+			die('busy');
+		}
+		const configs=input.configs || [], paths=[];
+		for (let config in configs) {
+			const p='/etc/config/'+config;
+			if (!uciPackage(p)) die('invalid');
+			push(paths,p);
+		}
+		if (!length(paths)) for (let p in input.paths || []) { if (!allowed(p)) die('invalid'); push(paths,p); }
+		if (!length(paths)) die('invalid');
+		const snap=db.capture();observe(snap); state=db.getState();
+		state.pending={token,user:session.user,owner:sha256(session.sid),before:db.ref(snap.manifest),
+			started:time(),boot:bootId(),uptime:uptime(),until:uptime()+90,details,paths};
+		if (!db.flush()) return db.warn(snap.fingerprint);
+		return {token,txn:token};
+	}
+	state=db.getState(); const pending=state.pending;
+	if (!pending || pending.token!=token) {
+		const known=filter(state.entries,e => e.transaction==sha256(token))[0];
+		if (known && known.user==session.user && (phase=='confirm' || phase=='confirmed' || phase=='rollback'))
+			return {id:known.id,status:known.kind == 'rollback' ? 'rolledBack':'confirmed'};
+		die('not_found');
+	}
+	if (pending.user!=session.user || pending.owner!=sha256(session.sid)) die('denied');
+	if (phase=='apply') {
+		if (pending.nativeOnly) return {token,txn:token,status:'applied',nativeOnly:true,warning:'quota'};
+		if (pending.after) return {token,txn:token,status:'applied'};
+		if (!comparable(db.capture().manifest,pending.paths,state.manifests[pending.before].paths)) die('conflict');
+		const req={service:'uci',action:'apply',configs:map(pending.paths,uciPackage)};
+		const applied=withServiceLock(()=>checkedExecute(req,input.guardToken,input.guardChoice,bus,session.sid,session.user,
+			()=>nativeCall('apply',{rollback:true,timeout:90})));
+		if (applied.error) return applied;
+		system(['/usr/libexec/openwrt-panel-history-expire','transaction']);
+		// A native apply can succeed even if writing history fails afterwards. Always allow the
+		// original UCI transaction to be confirmed by the ordinary path in that case.
+		try {
+			const snap=db.capture();pending.after=db.ref(snap.manifest);
+			pending.started=time();pending.boot=bootId();pending.uptime=uptime();pending.until=pending.uptime+90;
+			pending.details.transaction=sha256(token);
+			if (db.flush()) return {token,txn:token,status:'applied'};
+			db.warn(snap.fingerprint);
+			const marker=db.getState().pending;
+			if (marker) {
+				marker.nativeOnly=true; marker.started=pending.started; marker.boot=pending.boot;
+				marker.uptime=pending.uptime; marker.until=pending.until;
+				db.flush();
+			}
+			return {warning:'quota',status:'applied',nativeOnly:true};
+		} catch(e) {return {warning:e.message=='quota'?'quota':'unavailable',status:'applied',nativeOnly:true};}
+
+
+	}
+	if (phase=='confirm'||phase=='confirmed') {
+		const result=nativeCall('confirm',{});
+		if (result.error) return result;
+		pending.confirmed = uptime()-pending.uptime;
+		try {resolvePending(true);} catch(e) {return {status:'confirmed',warning:'unavailable'};}
+		return {status:'confirmed',warning:db.getState().warning};
+	}
+	if (phase=='cancel') {
+		if (pending.after || pending.nativeOnly) die('busy');
+		state.pending=null; if (!db.flush()) die('quota');
+		return {};
+	}
+	if (phase=='rollback') {
+		if (pending.boot == bootId() && uptime() < pending.until) die('busy');
+		resolvePending(true); return {};
+	}
+	die('invalid');
+}
+
+function tarExport(input) {
+	privateDirectory(exportDir); sweepExports();
+	if (input.release) {
+		if (!match(input.release,/^[a-f0-9]{32}\.tar\.gz$/)) die('invalid');
+		const leaf=substr(input.release,0,32), owner=exportDir+'/'+leaf+'.owner';
+		if (fs.readfile(owner) != sha256(session.sid)) die('denied');
+		fs.unlink(exportDir+'/'+input.release); fs.unlink(owner);return {};
+	}
+	if (!input.id || input.id=='current') die('invalid');
+	const snap=db.info(input.id), token=randomToken(), prefix=exportDir+'/'+token;
+	const staging=prefix+'.work';
+	if (!fs.mkdir(staging,0700)) die('io');
+	// Start cleanup before materializing any secret. It also covers interrupted exports.
+	system(['/usr/libexec/openwrt-panel-history-expire']);
+	let paths=[];
+	try {
+		for (let p in sort(keys(snap.manifest))) {
+			if (!allowed(p)) die('invalid');
+			let name=substr(p,1);
+			let dir=staging;
+			for (let piece in split(fs.dirname(name),'/')) {dir += '/'+piece; if (!fs.lstat(dir) && !fs.mkdir(dir,0700)) die('io');}
+			const file=fs.open(staging+'/'+name,'wx',0600);if (!file) die('io');
+			db.writeContents(snap.manifest[p],file);
+			if (!file.close()) die('io');
+			if (!fs.chmod(staging+'/'+name,snap.modes[p] ?? 0600)) die('io');
+			push(paths,name);
+		}
+		if (fs.writefile(staging+'/.members',join('\n',paths)+(length(paths)?'\n':''))==null) die('io');
+		const out=fs.open(prefix+'.tar.gz','wx',0600); if (!out) die('io');out.close();
+		if (system(['/bin/tar','-czf',prefix+'.tar.gz','-C',staging,'-T',staging+'/.members'])!=0) die('io');
+		if (!fs.writefile(prefix+'.owner',sha256(session.sid),0600)) die('io');
+	} catch(e) {
+		system(['/bin/rm','-rf',staging]); fs.unlink(prefix+'.tar.gz');fs.unlink(prefix+'.owner');die(e.message);
+	}
+	system(['/bin/rm','-rf',staging]);
+	const state=db.getState(), stamp=input.id=='baseline'?state.baseline.createdAt:filter(state.entries,e=>e.id==input.id)[0]?.time;
+	let m=match(stamp||iso(time()),/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/), local=localtime(timegm({year:+m[1],mon:+m[2],mday:+m[3],hour:+m[4],min:+m[5],sec:+m[6]}));
+	return {path:prefix+'.tar.gz',filename:sprintf('openwrt-config-%04d%02d%02d-%02d%02d.tar.gz',local.year,local.mon,local.mday,local.hour,local.min)};
+}
+
+function run() {
+	const cli=ARGV[0]!='call', method=ARGV[1];
+	if (!cli && !exists(methods,method)) die('invalid');
+	if (cli && index(['boot','reconcile'],ARGV[0])<0) die('invalid');
+	let input={};
+	if (!cli) {
+		input=json(fs.stdin.read('all') || '{}'); session.sid=input.ubus_rpc_session;
+		if (!match(session.sid || '',/^[a-f0-9]{32}$/) || session.sid=='00000000000000000000000000000000') die('denied');
+		bus=connect(); if (!bus) die('io');
+		const identity=bus.call('session','get',{ubus_rpc_session:session.sid});
+		session.user=identity?.values?.username;
+		if (!session.user || !bus.call('session','access',{ubus_rpc_session:session.sid,scope:'ubus',object:'panel.history',function:method})?.access) die('denied');
+	}
+	if (!fs.lstat('/var/lock')) fs.mkdir('/var/lock',0755);
+	lock=fs.open(lockPath,'ae',0600);
+	if (!lock || !lock.lock('x')) die('busy');
+	db=openStore(); initialize(cli && ARGV[0]=='boot' && method=='firstboot'?'firstboot':'legacy');
+	drainServiceEvents();
+	if (cli) { active(); return {}; }
+	if (method=='record') return record(input);
+	if (method=='restore') {
+		if (resolvePending(false) && (input.phase=='begin'||input.phase=='prepare')) die('busy');
+		if (input.phase=='begin' || input.phase=='prepare') {
+			if (db.getState().restore?.token==input.token && db.getState().restore?.user==session.user) return restoreRequest(input,api());
+			const req={service:'history',action:'restore',id:input.id,path:input.path||'',expected:input.expected};
+			return withServiceLock(()=>checkedExecute(req,input.guardToken,input.guardChoice,bus,session.sid,session.user,
+				()=>restoreRequest(input,api())));
+		}
+		return restoreRequest(input,api());
+	}
+	const ongoing=active(), state=db.getState();
+	if (method=='check'||method=='list') {
+		let snap=db.capture();
+		if (method=='check' && !ongoing) observe(snap);
+		const s=db.getState(), currentId=db.currentId(snap.fingerprint);
+		if (method=='check') return {fingerprint:snap.fingerprint,currentId,...snapshotResult()};
+		if (input.metaId) {
+			const e=filter(s.entries,v=>v.id==input.metaId)[0];
+			if (!e) die('not_found');
+			const start=input.offset??0;
+			if (start<0) die('invalid');
+			let fields=[];
+			for (let p in e.summary.paths) push(fields,['path',p]);
+			for (let k in e.summary.terms) push(fields,['term',k]);
+			const group=pageOf(fields,start,1024);
+			return {paths:map(filter(group.items,x=>x[0]=='path'),x=>x[1]),terms:map(filter(group.items,x=>x[0]=='term'),x=>x[1]),next:group.next};
+		}
+		const entries=map(s.entries,e=>{
+			let v=entryView(e,currentId);
+			if (length(sprintf('%J',v.summary))>90000) v.summary={count:v.summary.count,terms:[],paths:[],partial:true};
+			return v;
+		});
+		if (s.baseline) push(entries,{id:'baseline',kind:'baseline',time:s.baseline.createdAt,
+			current:currentId=='baseline',summary:{count:0,paths:[],terms:[]}});
+		const offset=input.offset??0, limit=input.limit??30;
+		if (offset<0 || limit<1 || limit>200) die('invalid');
+		return {entries:pageOf(entries,offset,limit).items,total:length(entries),keep:200,currentId,...snapshotResult()};
+	}
+	if (method=='baseline') return {...(state.baseline||{}),available:!!state.baseline,reason:state.origin,warning:state.warning};
+	if (method=='get') {
+		if (!input.id || (input.side && input.side!='before' && input.side!='after')) die('invalid');
+		return db.describe(input.id,input.side,input.path,input.offset??0,input.fingerprint);
+	}
+	if (method=='export') return tarExport(input);
+	die('invalid');
+}
+try { reply(run()); } catch(e) {
+	const known=['not_found','conflict','denied','invalid','busy','io','quota','expired'];
+	reply({error:index(known,e.message)>=0?e.message:'io'});
+	if (ARGV[0]!='call') {warn('panel.history: '+e.message+'\n');exit(1);}
+}
+db?.close();lock?.close();
+

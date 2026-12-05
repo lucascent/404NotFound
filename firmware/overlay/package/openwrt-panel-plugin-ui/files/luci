@@ -1,0 +1,70 @@
+#!/usr/bin/ucode
+'use strict';
+import { stdin, stdout } from 'fs';
+import dispatch from 'luci.dispatcher';
+import { connect } from 'ubus';
+import {default as request, urldecode} from 'luci.http';
+import {execute,withLock} from '/usr/share/openwrt-panel/openwrt-panel-service-guard.uc';
+import { permitted, reject, sameOrigin } from 'panelplugin';
+const env = getenv();
+const sid = match(env.HTTP_COOKIE || '', /(^|;[[:space:]]*)panel_plugin=([0-9a-f]{32})(;|$)/)?.[2];
+if (!sameOrigin(env) || !permitted(sid)) reject('403 Forbidden');
+const raw = env.PATH_INFO || '/';
+const path = [];
+for (let part in split(raw, '/')) {
+  if (!length(part)) continue;
+  part = urldecode(part);
+  if (part == '.' || part == '..' || match(part, /[\/\\[:cntrl:]]/)) reject('404 Not Found');
+  push(path, part);
+}
+const joined = join('/',path);
+if (joined == 'admin/logout' && env.HTTP_REFERER) {
+  connect().call('session', 'destroy', {ubus_rpc_session:sid});
+  print('Status: 303 See Other\r\nLocation: /\r\nCache-Control: no-store\r\nSet-Cookie: panel_plugin=; Path=/cgi-bin/luci; HttpOnly; SameSite=Strict; Max-Age=0\r\n\r\n');
+  exit(0);
+}
+const plugin = match(joined, /^admin\/services\/(openclash|homeproxy|mosdns|turboacc)(\/|$)/);
+const shared = match(joined, /^admin\/(menu$|translations(\/|$)|ubus(\/|$)|uci\/(apply_rollback|apply_unchecked|confirm|revert)$)/);
+if (!plugin && !shared) reject('404 Not Found');
+// uhttpd forwards Origin and Referer on CGI requests. Some older plugin actions
+// change state on GET, so a bare URL may only open the normal entry views.
+const entry = match(joined, /^admin\/services\/(openclash\/(client|settings|config-overwrite|config-subscribe|config|log)|homeproxy\/(client|node|server|status)|mosdns\/(basic|rules|update|statistics|logs)|turboacc)$/);
+if (!env.HTTP_ORIGIN && !env.HTTP_REFERER && env.HTTP_SEC_FETCH_SITE != 'same-origin' &&
+    !(entry && env.REQUEST_METHOD == 'GET' && !env.QUERY_STRING)) reject('403 Forbidden');
+if (plugin?.[1] == 'openclash') {
+  const write = connect().call('session','access',{ubus_rpc_session:sid,scope:'access-group',object:'luci-app-openclash',function:'write'});
+  if (!write?.access) reject('403 Forbidden');
+}
+
+// The dispatcher uses this already authenticated rpcd session for its normal ACL and CSRF checks.
+const language = match(env.HTTP_COOKIE || '', /(^|;[[:space:]]*)panel_plugin_lang=(en|zh-CN)(;|$)/)?.[2];
+if (language) env.HTTP_ACCEPT_LANGUAGE = language;
+env.HTTP_COOKIE = (env.HTTPS == 'on' ? 'sysauth_https=' : 'sysauth_http=') + sid;
+let remaining = +env.CONTENT_LENGTH || 0;
+function readBody(n) {
+  if (remaining <= 0) return null;
+  const chunk = stdin.read(min(remaining,n ?? 4096,4096));
+  remaining = chunk ? remaining - length(chunk) : 0;
+  return chunk;
+}
+const req = request(env, readBody, data => stdout.write(data));
+req.header('Cache-Control','no-store');
+req.header('X-Frame-Options','SAMEORIGIN');
+req.header('Referrer-Policy','same-origin');
+if (joined=='admin/uci/apply_rollback' || joined=='admin/uci/apply_unchecked') {
+  // Keep LuCI's dispatcher, CSRF validation and rollback token while using
+  // the same device lock and the actual staged RPC session as the panel.
+  let result;
+  try {
+    result=withLock(()=>execute({service:'uci',action:'apply'},null,null,connect(),sid,null,
+      ()=>{dispatch(req,path);return {ok:true};}));
+  } catch(e) {result={error:e.message};}
+  if (!result.ok) {
+    // Staging belongs to the rpcd session. Other tabs can own any of its edits.
+    req.status(409,'Conflict');
+    req.prepare_content('text/plain; charset=UTF-8');
+    let i=result.issues?.[0];
+    req.write((i?i.owner+' · '+i.resource+'\n':'')+'配置尚未应用，暂存修改已保留。请返回原生界面的“未保存的配置”核对、修改或撤销，再重试。');
+  }
+} else dispatch(req, path);
+req.close();

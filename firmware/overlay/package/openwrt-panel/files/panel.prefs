@@ -1,0 +1,21 @@
+#!/usr/bin/ucode
+'use strict';
+
+import * as fs from 'fs';
+import { prefsGet, prefsSet } from '/usr/share/openwrt-panel/openwrt-panel-overview.uc';
+
+const methods = { get: {}, set: { key: 'key', value: null } };
+function reply(value) { print(sprintf('%J\n', value)); }
+if (ARGV[0] == 'list') { reply(methods); exit(0); }
+
+function decode(data) {
+	try { return data ? json(data) : null; } catch (e) { return null; }
+}
+function dispatch() {
+	if (ARGV[0] != 'call' || !exists(methods, ARGV[1])) return { error: 'invalid' };
+	switch (ARGV[1]) {
+	case 'get': return prefsGet();
+	case 'set': return prefsSet(decode(fs.stdin.read('all')));
+	}
+}
+try { reply(dispatch()); } catch (e) { reply({ error: 'io' }); }

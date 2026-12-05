@@ -1,0 +1,11 @@
+--- a/src/evaluate.c
++++ b/src/evaluate.c
+@@ -87,6 +87,8 @@
+ 			return "redirect";
+ 		case NFT_NAT_MASQ:
+ 			return "masquerade";
++		case NFT_NAT_FULLCONE:
++			return "fullcone";
+ 		}
+ 		break;
+ 	default:

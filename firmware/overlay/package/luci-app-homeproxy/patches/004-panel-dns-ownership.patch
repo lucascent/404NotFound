@@ -1,0 +1,108 @@
+--- a/root/etc/init.d/homeproxy
++++ b/root/etc/init.d/homeproxy
+@@ -14,14 +14,6 @@
+ HP_DIR="/etc/homeproxy"
+ RUN_DIR="/var/run/homeproxy"
+ LOG_PATH="$RUN_DIR/homeproxy.log"
+-
+-# we don't know which is the default server, just take the first one
+-DNSMASQ_UCI_CONFIG="$(uci -q show "dhcp.@dnsmasq[0]" | awk 'NR==1 {split($0, conf, /[.=]/); print conf[2]}')"
+-if [ -f "/tmp/etc/dnsmasq.conf.$DNSMASQ_UCI_CONFIG" ]; then
+-	DNSMASQ_DIR="$(awk -F '=' '/^conf-dir=/ {print $2}' "/tmp/etc/dnsmasq.conf.$DNSMASQ_UCI_CONFIG")/dnsmasq-homeproxy.d"
+-else
+-	DNSMASQ_DIR="/tmp/dnsmasq.d/dnsmasq-homeproxy.d"
+-fi
+ 
+ log() {
+ 	echo -e "$(date "+%Y-%m-%d %H:%M:%S") [DAEMON] $*" >> "$LOG_PATH"
+@@ -61,6 +53,8 @@
+ 			log "Error: wrong client configuration detected."
+ 			return 1
+ 		fi
++
++		PANEL_DNS_TOKEN="$(/usr/libexec/openwrt-panel-dns prepare homeproxy "$$")" || exit 1
+ 
+ 		# Auto update
+ 		local auto_update auto_update_time
+@@ -76,16 +70,9 @@
+ 		local ipv6_support dns_port
+ 		config_get_bool ipv6_support "config" "ipv6_support" "0"
+ 		config_get dns_port "infra" "dns_port" "5333"
+-		mkdir -p "$DNSMASQ_DIR"
+-		echo -e "conf-dir=$DNSMASQ_DIR" > "$DNSMASQ_DIR/../dnsmasq-homeproxy.conf"
++		local DNSMASQ_DIR
++		DNSMASQ_DIR="$(/usr/libexec/openwrt-panel-dns rules homeproxy "$PANEL_DNS_TOKEN")" || exit 1
+ 		case "$routing_mode" in
+-		"bypass_mainland_china"|"custom"|"global")
+-			cat <<-EOF >> "$DNSMASQ_DIR/redirect-dns.conf"
+-				no-poll
+-				no-resolv
+-				server=127.0.0.1#$dns_port
+-			EOF
+-			;;
+ 		"gfwlist")
+ 			local gfw_nftset_v6
+ 			[ "$ipv6_support" -eq "0" ] || gfw_nftset_v6=",6#inet#fw4#homeproxy_gfw_list_v6"
+@@ -104,7 +91,7 @@
+ 			sed -r -e '/^\s*$/d' -e "s/(.*)/server=\/\1\/127.0.0.1#$dns_port\nnftset=\/\1\\/4#inet#fw4#homeproxy_wan_proxy_addr_v4$wan_nftset_v6/g" \
+ 				"$HP_DIR/resources/proxy_list.txt" > "$DNSMASQ_DIR/proxy_list.conf"
+ 		fi
+-		/etc/init.d/dnsmasq restart >"/dev/null" 2>&1
++		# The global upstream and private rules are published after the client starts.
+ 
+ 		# Setup routing table
+ 		local table_mark
+@@ -253,7 +240,18 @@
+ 	log "sing-box $(sing-box version -n) started."
+ }
+ 
++service_started() {
++	[ -n "$PANEL_DNS_TOKEN" ] || return 0
++	if ! /usr/libexec/openwrt-panel-dns activate homeproxy "$PANEL_DNS_TOKEN"; then
++		[ "$(/usr/libexec/openwrt-panel-dns abort homeproxy "$PANEL_DNS_TOKEN")" = stop ] || return 1
++		stop_service
++		procd_kill homeproxy
++		return 1
++	fi
++}
++
+ stop_service() {
++	/usr/libexec/openwrt-panel-dns release homeproxy || exit 1
+ 	sed -i "/#${CONF}_autosetup/d" "/etc/crontabs/root" 2>"/dev/null"
+ 	/etc/init.d/cron restart >"/dev/null" 2>&1
+ 
+@@ -304,9 +302,6 @@
+ 	echo 2>"/dev/null" > "$RUN_DIR/fw4_post.nft"
+ 	fw4 reload >"/dev/null" 2>&1
+ 
+-	# Remove DNS hijack
+-	rm -rf "$DNSMASQ_DIR/../dnsmasq-homeproxy.conf" "$DNSMASQ_DIR"
+-	/etc/init.d/dnsmasq restart >"/dev/null" 2>&1
+ 
+ 	rm -f "$RUN_DIR/sing-box-c.json" "$RUN_DIR/sing-box-c.log" \
+ 		"$RUN_DIR/sing-box-s.json" "$RUN_DIR/sing-box-s.log"
+@@ -326,6 +321,7 @@
+ }
+ 
+ reload_service() {
++	/usr/libexec/openwrt-panel-dns guard homeproxy || return 1
+ 	log "Reloading service..."
+ 
+ 	stop
+--- a/root/etc/homeproxy/scripts/firewall_post.ut
++++ b/root/etc/homeproxy/scripts/firewall_post.ut
+@@ -108,8 +108,12 @@
+ 	control_info[i] = uci.get(cfgname, 'control', i);
+ 
+ const dns_redirect = uci.get(cfgname, 'infra', 'dns_redirect') || '1';
+-const dns_hijacked = uci.get('dhcp', '@dnsmasq[0]', 'dns_redirect') || '0',
+-      dns_port = uci.get('dhcp', '@dnsmasq[0]', 'port') || '53';
++let dns_instance = uci.get(cfgname, 'config', 'panel_dns_instance');
++if (!dns_instance) uci.foreach('dhcp', 'dnsmasq', (row) => {
++	if (!dns_instance && !(row.disabled in ['1','true','on','yes']) && row.port != '0') dns_instance = row['.name'];
++});
++const dns_hijacked = uci.get('dhcp', dns_instance, 'dns_redirect') || '0',
++      dns_port = uci.get('dhcp', dns_instance, 'port') || '53';
+ /* UCI config end */
+ -%}
+ 

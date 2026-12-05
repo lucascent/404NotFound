@@ -1,0 +1,17 @@
+#!/usr/bin/ucode
+'use strict';
+import {connect} from 'ubus';
+import {direct,recover,withLock} from '/usr/share/openwrt-panel/openwrt-panel-service-guard.uc';
+const mode=ARGV[0], b=connect();
+try {
+	if (mode=='recover') exit(withLock(()=>recover(b))?0:1);
+	if (mode=='watch' && match(ARGV[1]||'',/^[0-9a-f]{32}$/))
+		exit(withLock(()=>recover(b,ARGV[1]),true)?0:1);
+	let request;
+	if (mode=='lifecycle') request={service:ARGV[1],action:ARGV[2]};
+	else if (mode=='docker') request={service:'docker',action:ARGV[1],args:slice(ARGV,2)};
+	else if (mode=='operation') request={service:'operation',action:'run',id:ARGV[1],values:json(b64dec(ARGV[2]))};
+	else if (mode=='frp') request={service:'frp',action:ARGV[2],id:ARGV[1]};
+	else exit(2);
+	exit(direct(request,b)?0:1);
+} catch(e) {warn('Service preflight: '+e.message+'\n');exit(1);}

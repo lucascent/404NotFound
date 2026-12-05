@@ -1,0 +1,389 @@
+#!/usr/bin/ucode
+'use strict';
+import * as fs from 'fs';
+import * as socket from 'socket';
+import { connect } from 'ubus';
+import { adguardContact, availableCanaries, checkRules, committed, configRows, conditionalServer, desired, externalChecks, fail, legacy, releaseLegacy, providers, some, verify } from '/usr/share/openwrt-panel/dns-plan.uc';
+
+const directory='/var/run/openwrt-panel-dns', statePath=directory+'/state';
+const cmd=ARGV[0], provider=ARGV[1], token=ARGV[2];
+const generation=()=>trim(fs.readfile('/proc/sys/kernel/random/uuid') || '');
+const uptime=()=>int(split(fs.readfile('/proc/uptime'),'.')[0]);
+// dnsmasq may be generating its first config before procd has registered a
+// service. Rendering only reads the atomically published state and committed UCI.
+let bus=cmd in ['render','status','instance','port','rules','current','cancel','can-release'] ? null : connect();
+function affected(plan) { return [...(plan?.instances || []),...(plan?.ruleInstances || [])]; }
+function rulesPath(id) { return directory+'/rules-'+id; }
+function load() {
+	let raw=fs.readfile(statePath);
+	if (raw==null) return {active:{},pending:{},missing:{}};
+	let s=json(raw);
+	if (type(s.active)!='object' || type(s.pending)!='object' || type(s.missing)!='object') fail('io',{resource:'dns-state'});
+	return s;
+}
+function pruneRules(state) {
+	const keep={};
+	for (let row in values(state.active)) if (row.rules) keep[row.rules]=true;
+	for (let row in values(state.pending)) keep[rulesPath(row.token)]=true;
+	for (let path in fs.glob(directory+'/rules-*') || []) {
+		if (keep[path] || fs.lstat(path)?.type!='directory') continue;
+		for (let file in fs.glob(path+'/*.conf') || []) fs.unlink(file);
+		fs.rmdir(path);
+	}
+}
+function checkedOwner(name, id) {
+	return id && (load().pending[name]?.token==id || load().active[name]?.generation==id);
+}
+
+function lock(name) {
+	if (!fs.stat(directory) && !fs.mkdir(directory,0700) && !fs.stat(directory)) fail('io',{});
+	const st=fs.lstat(directory);
+	if (st.type!='directory' || st.uid || (st.mode&0777)!=0700) fail('io',{resource:'dns-state'});
+	let fd=fs.open(directory+'/'+name,'ae',0600);
+	if (!fd || !fd.lock('x')) fail('io',{resource:'dns-state'});
+	return fd;
+}
+function save(s) {
+	let path=statePath+'.new', f=fs.open(path,'we',0600), text=sprintf('%J\n',s);
+	if (!f || f.write(text)!=length(text) || !f.flush() || !f.close() || !fs.rename(path,statePath)) fail('io',{resource:'dns-state'});
+}
+function transaction(fn) {
+	let l=lock('state.lock');
+	try { let s=load(), before=sprintf('%J',s), result=fn(s); if (sprintf('%J',s)!=before) save(s); l.close(); return result; }
+	catch(e) { l.close(); die(e.message); }
+}
+function contacts(s) {
+	let result=[];
+	for (let owner,plan in s.active) push(result,{owner,plan});
+	for (let owner,p in s.pending) if (p.until>uptime()) push(result,{owner,plan:p.plan});
+	return result;
+}
+function run(command) {
+	if (system(command)!=0) fail('io',{resource:'dnsmasq-reload'});
+}
+function serviceInstances(name) { return bus?.call('service','list',{name})?.[name]?.instances; }
+function serviceRunning(name) { return some(values(serviceInstances(name) || {}), i=>i.running); }
+function projection(state,id) {
+	return filter(values(state.active),p=>id in p.instances || id in (p.ruleInstances || []));
+}
+function marker(plans) { return join(',',sort(map(plans,p=>p.generation))); }
+function reloadInstances(ids) {
+	if (!length(ids)) return;
+	if (!bus) fail('io',{resource:'procd'});
+	const live=serviceInstances('dnsmasq') || {}, state=load();
+	for (let id in uniq(ids)) {
+		// A deliberately stopped instance must remain stopped even when another
+		// instance is up. Its next start will read the published generation.
+		if (!live[id]?.running) continue;
+		run(['/etc/init.d/dnsmasq','reload',id]);
+		const path='/var/etc/dnsmasq.conf.'+id, file=fs.readfile(path);
+		const actual=match(file || '',/\n# openwrt-panel-dns ([^\n]+)\n/);
+		if (file==null || (actual?.[1] || '')!=marker(projection(state,id)))
+			fail('io',{resource:'dnsmasq-generation',instance:id});
+		run(['/usr/sbin/dnsmasq','--test','-C',path]);
+	}
+}
+function runningResolvers(name) {
+	let rows=serviceInstances(name) || {};
+	if (name=='homeproxy') rows={'sing-box-c':rows['sing-box-c']};
+	return filter(values(rows),r=>r?.running && r.pid);
+}
+// Pair listening UDP inodes with procd's process tree. A different daemon
+// returning a valid reply from the proposed port cannot publish a DNS claim.
+function resolverInodes(name) {
+	const inodes={}, rows=runningResolvers(name);
+	const pids=map(rows,r=>r.pid);
+	for (let i=0;i<length(pids);i++) {
+		let pid=pids[i];
+		// procd can supervise an ujail parent instead of the resolver directly.
+		for (let child in split(trim(fs.readfile('/proc/'+pid+'/task/'+pid+'/children') || ''),/\s+/))
+			if (match(child,/^[0-9]+$/) && !(+child in pids)) push(pids,+child);
+		for (let fd in fs.glob('/proc/'+pid+'/fd/*') || []) {
+			let link=match(fs.readlink(fd) || '',/^socket:\[([0-9]+)\]$/);
+			if (link) inodes[link[1]]=true;
+		}
+	}
+	return inodes;
+}
+function udpSockets() {
+	const result=[], little=ord(fs.readfile('/proc/self/auxv') || '\x01',0)!=0;
+	for (let proto in ['udp','udp6']) for (let line in split(fs.readfile('/proc/net/'+proto) || '','\n')) {
+		let f=split(trim(line),/\s+/);
+		if (length(f)<10 || f[3]!='07') continue;
+		const addr=split(f[1],':'), bytes=[];
+		for (let i=0;i<length(addr[0]);i+=8) for (let j=0;j<4;j++)
+			push(bytes,hex(substr(addr[0],i+(little?3-j:j)*2,2)));
+		push(result,{address:arrtoip(bytes),port:hex(addr[1]),inode:f[9],queued:hex(split(f[4],':')[1])});
+	}
+	return result;
+}
+function overlapsSocket(a,b) {
+	if (a.port!=b.port) return false;
+	if (a.address==b.address) return true;
+	const v6a=index(a.address,':')>=0, v6b=index(b.address,':')>=0;
+	if (v6a==v6b) return a.address in ['0.0.0.0','::'] || b.address in ['0.0.0.0','::'];
+	return (a.address=='::' || b.address=='::') && trim(fs.readfile('/proc/sys/net/ipv6/bindv6only') || '')=='0';
+}
+function ownsListeners(name,endpoints,drained) {
+	const inodes=resolverInodes(name), owned=filter(udpSockets(),s=>inodes[s.inode]);
+	return length(keys(inodes)) && !some(endpoints,e=>!some(owned,a=>overlapsSocket(a,e) && (!drained || a.queued==0)));
+}
+function planFor(c,s) {
+	const plan=desired(provider,c,bus);
+	if (length(affected(plan)) && index(fs.readfile('/etc/init.d/dnsmasq') || '', 'panel_dns_generation')<0)
+		fail('incompatible',{resource:'dnsmasq-runtime-projection'});
+	const peers=contacts(s), adguard=adguardContact(c,bus);
+	if (adguard) push(peers,adguard);
+	verify(provider,plan,peers,c);
+	if (length(plan.listeners)) {
+		const own=resolverInodes(provider);
+		for (let current in udpSockets()) if (!own[current.inode] && some(plan.listeners,l=>overlapsSocket(l,current)))
+			fail('conflict',{owner:'external',resource:'dns-listener',port:current.port});
+	}
+	for (let item in legacy(c))
+		if (item.owner=='homeproxy' && item.pointing && item.instance in affected(plan)) fail('legacy',{owner:item.owner,instance:item.instance,resource:'dnsmasq-legacy-dropin'});
+	externalChecks(c,plan);
+	for (let item in legacy(c)) if (item.pointing && item.owner!=provider && item.instance in plan.instances) fail('legacy',{owner:item.owner,instance:item.instance,resource:'dnsmasq-upstream'});
+	return plan;
+}
+function millis() {
+	const now=clock(true);
+	return now[0]*1000+int(now[1]/1000000);
+}
+function probe(addresses,onSilence) {
+	const opened=[], pending=[];
+	const question=hexdec('010000010000000000000000060001'); // Recursive root SOA.
+	for (let address in addresses) {
+		let fields=split(address,'#'), host=fields[0], id=hexdec(substr(replace(generation(),/-/g,''),0,4));
+		let sock=socket.create(index(host,':')<0 ? socket.AF_INET : socket.AF_INET6,socket.SOCK_DGRAM);
+		if (!sock) continue;
+		push(opened,sock);
+		if (sock.connect({address:host,port:+fields[1]}) && sock.send(id+question))
+			push(pending,[sock,socket.POLLIN,id]);
+	}
+	let remaining=pending, received=0, invalid=false, deadline=millis()+600;
+	while (length(remaining) && length(pending)==length(addresses)) {
+		let left=deadline-millis();
+		if (left<=0) break;
+		let events=socket.poll(left,...remaining);
+		if (!events) break;
+		remaining=[];
+		for (let item in events) {
+			let sock=item[0], mask=item[1], id=item[2];
+			// poll returns one tuple for every socket, even when its revents is zero.
+			if (!mask) { push(remaining,[sock,socket.POLLIN,id]); continue; }
+			if (!(mask & socket.POLLIN)) { invalid=true; continue; }
+			let reply=sock.recv(2048,socket.MSG_DONTWAIT);
+			// Any reply, SERVFAIL included, shows the resolver is serving. A
+			// forwarder has no root zone and answers SERVFAIL while the uplink is down.
+			if (length(reply)>=12 && substr(reply,0,2)==id && (ord(reply,2)&128))
+				received++;
+			else invalid=true;
+		}
+	}
+	for (let sock in opened) sock.close();
+	return length(addresses)>0 && (received==length(addresses) || (!invalid && length(pending)==length(addresses) && onSilence && onSilence()));
+}
+// A DNS forwarder can consume every request while waiting on an unreachable
+// upstream. A guarded replacement must answer before its predecessor is retired.
+function healthy(name,plan,requireReply) {
+	if (!length(plan.instances) && !length(plan.intercept) && !(name=='homeproxy' && length(plan.ruleInstances))) return true;
+	const required=length(plan.upstreams) ? plan.upstreams :
+		map(plan.listeners,l=>(l.address=='0.0.0.0' ? '127.0.0.1' : l.address=='::' ? '::1' : l.address)+'#'+l.port);
+	for (let attempt=0;attempt<5;attempt++) {
+		if (ownsListeners(name,plan.listeners)) {
+			const consumed=!requireReply && length(plan.listeners) ? ()=>ownsListeners(name,plan.listeners,true) : null;
+			if (probe(required,consumed)) return true;
+		}
+		if (attempt<4) sleep(400);
+	}
+	return false;
+}
+function apply(owner, next, pendingId, observedGeneration) {
+	let applyLock=lock('apply.lock'), prev=null, proposal=null;
+	try {
+		transaction(s=>{
+			if ((pendingId && s.pending[owner]?.token!=pendingId) || (observedGeneration && (s.active[owner]?.generation!=observedGeneration || s.pending[owner]))) fail('stale',{});
+			prev=s.active[owner]; proposal=s.pending[owner];
+			if (next) s.active[owner]={...next,generation:pendingId}; else delete s.active[owner];
+			delete s.pending[owner]; delete s.missing[owner];
+			if (s.unverified) delete s.unverified[owner];
+		});
+		let ids=uniq([...affected(prev),...affected(next)]);
+		try { reloadInstances(ids); }
+		catch(e) {
+			transaction(s=>{
+				if (prev) s.active[owner]=prev; else delete s.active[owner];
+				if (proposal && !s.pending[owner]) s.pending[owner]=proposal;
+			});
+			reloadInstances(ids);
+			die(e.message);
+		}
+	} catch(e) { applyLock.close(); die(e.message); }
+	transaction(pruneRules);
+	applyLock.close();
+}
+function render(id) {
+	if (!match(id || '',/^[a-zA-Z0-9_]+$/)) fail('invalid',{});
+	const plans=projection(load(),id);
+	if (!length(plans)) return;
+	print('generation=',marker(plans),'\n');
+	for (let p in plans) if (p.rules && id in p.ruleInstances) {
+		try { checkRules(committed(),id,p,{}); print('rules=',p.rules,'\n'); }
+		catch(e) { warn('Retained administrator DNS rule in ',id,': ',e.message,'\n'); }
+	}
+	let plan=filter(plans,p=>id in p.instances)[0];
+	if (!plan) return;
+	print('default=1\n');
+	const row=committed().get_all('dhcp',id);
+	if (!row || row['.type']!='dnsmasq') return;
+	for (let entry in type(row.server)=='array' ? row.server : row.server ? [row.server] : []) {
+		let conditional=conditionalServer(entry); if (conditional!=null) print('server=',conditional,'\n');
+	}
+	for (let addr in plan.upstreams) print('server=',addr,'\n');
+	for (let site in availableCanaries(row,plan.canaries)) print('server=/',site,'/\n');
+	for (let k,v in plan.options) print(k,'=',v,'\n');
+}
+// Once published, ownership ends when the process exits or loses its sockets.
+function responding(owner,plan) {
+	if (!length(runningResolvers(owner))) return false;
+	return !length(affected(plan)) && !length(plan.intercept) || ownsListeners(owner,plan.listeners);
+}
+function reconcile() {
+	const initial=load(), observed={}, expired=[];
+	if (!bus || bus.call('service','list',{name:'dnsmasq'})==null) { bus=connect(); if (!bus) return; }
+	if (uptime()>90) {
+		const leftovers=legacy(committed());
+		for (let owner in uniq(map(filter(leftovers,r=>r.pointing && r.backup),r=>r.owner))) {
+			if (initial.active[owner] || initial.pending[owner] || serviceRunning(owner)) continue;
+			const guard=lock('legacy.lock'), now=load(); let restored=false;
+			try {
+				if (!now.active[owner] && !now.pending[owner] && !serviceRunning(owner)) restored=releaseLegacy(owner,true);
+			} catch(e) { guard.close(); die(e.message); }
+			guard.close();
+			if (restored) reloadInstances(map(filter(leftovers,r=>r.owner==owner),r=>r.instance));
+		}
+	}
+	if (!length(keys(initial.active)) && !length(keys(initial.pending))) return;
+	// Never hold the state lock while testing network responsiveness.
+	for (let owner,plan in initial.active) observed[owner]=responding(owner,plan);
+	transaction(s=>{
+		for (let owner,p in s.pending) if (p.until<=uptime() || (uptime()-p.at>60 && !serviceRunning(owner) && !fs.stat('/proc/'+p.pid))) delete s.pending[owner];
+		for (let owner,a in s.active) {
+			if (a.generation!=initial.active[owner]?.generation || s.pending[owner]) continue;
+			if (observed[owner]) { delete s.missing[owner]; continue; }
+			s.missing[owner] ??= uptime();
+			if (uptime()-s.missing[owner]>=20) push(expired,[owner,a.generation]);
+		}
+		pruneRules(s);
+	});
+	for (let item in expired) {
+		let owner=item[0], id=item[1], state=load(), plan=state.active[owner];
+		if (plan?.generation!=id || state.pending[owner] || responding(owner,plan)) continue;
+		// Let native stop withdraw its firewall, routing and private resources.
+		// Its release callback checks the observed generation before any cleanup.
+		const script='/etc/init.d/'+owner;
+		if (fs.access(script,'x'))
+			system(['/usr/bin/env','OPENWRT_PANEL_AUTOMATIC=event','OPENWRT_PANEL_DNS_EXPIRED='+id,script,'stop']);
+		state=load();
+		if (state.active[owner]?.generation==id && !state.pending[owner]) {
+			releaseLegacy(owner,true);
+			apply(owner,null,null,id);
+		}
+	}
+}
+function main() {
+	if (cmd=='render') return render(provider);
+	if (cmd=='monitor') { while (true) { try { reconcile(); } catch(e) { warn('DNS reconciliation: ',e,'\n'); } sleep(10000); } }
+	if (cmd=='reconcile') return reconcile();
+	const c=committed();
+	if (cmd=='status') { let s=load(); print(sprintf('%J\n',{active:s.active,pending:s.pending,legacy:legacy(c)})); return; }
+	if (!(provider in providers)) fail('invalid',{resource:'provider'});
+	if (cmd=='instance') {
+		let rows=configRows(c,'dhcp','dnsmasq');
+		let configured=c.get(provider,'config','panel_dns_instance');
+		let row=configured ? filter(rows,r=>r['.name']==configured)[0] : filter(rows,r=>!(r.disabled in ['1','true','on','yes']) && r.port!='0')[0];
+		if (!row) fail('invalid',{resource:'dnsmasq-instance'});
+		print(row['.name'],'\n'); return;
+	}
+	if (cmd=='check' || cmd=='guard') {
+		const plan=planFor(c,load());
+		if (cmd=='check') print(sprintf('%J\n',{ok:true,provider,...plan}));
+		return;
+	}
+	if (cmd=='port') {
+		const active=load().active[provider];
+		if (!active || active.generation!=token || !active.listeners[0]) fail('stale',{});
+		print(active.listeners[0].port,'\n'); return;
+	}
+	if (cmd=='current') { if (!checkedOwner(provider,token)) fail('stale',{}); return; }
+	if (cmd=='rules') {
+		transaction(s=>{
+			if (!token || s.pending[provider]?.token!=token) fail('stale',{});
+			const path=rulesPath(token);
+			if (!fs.mkdir(path,0700) && fs.lstat(path)?.type!='directory') fail('io',{resource:'dns-rules'});
+			print(path,'\n');
+		});
+		return;
+	}
+	if (cmd=='prepare') {
+		let id=generation();
+		transaction(s=>{
+			const plan=planFor(c,s);
+			s.pending[provider]={token:id,plan,requireReply:getenv('OPENWRT_PANEL_DNS_VERIFY_SWITCH')==provider,at:uptime(),until:uptime()+1800,pid:match(token || '',/^\d+$/) ? +token:0};
+		});
+		print(id,'\n'); return;
+	}
+	if (cmd=='activate') {
+		let s=load(), p=s.pending[provider];
+		if (!token || !p || p.token!=token || p.until<=uptime()) fail('stale',{});
+		try {
+			const plan=planFor(c,s);
+			if (sprintf('%J',plan)!=sprintf('%J',p.plan)) fail('stale',{});
+			if (!healthy(provider,plan,p.requireReply)) fail('unhealthy',{owner:provider,resource:'dns-reply'});
+			if (length(plan.ruleInstances) && fs.stat(rulesPath(token))) {
+				plan.rules=rulesPath(token);
+				const others={...s.active}; delete others[provider];
+				for (let id in plan.ruleInstances) checkRules(c,id,plan,others);
+			}
+			apply(provider,plan,token);
+		} catch(e) {
+			// Leave the failed token identifiable to its own init hook until it
+			// cancels it. A later concurrent start has a different token.
+			transaction(state=>{ if (state.pending[provider]?.token==token) state.pending[provider].until=uptime(); });
+			die(e.message);
+		}
+		return;
+	}
+	if (cmd=='abort') {
+		const before=load();
+		if (!token || before.pending[provider]?.token!=token) fail('stale',{});
+		if (before.active[provider] && healthy(provider,before.active[provider])) {
+			transaction(s=>{
+				if (s.pending[provider]?.token!=token || s.active[provider]?.generation!=before.active[provider].generation) fail('stale',{});
+				delete s.pending[provider]; pruneRules(s);
+			});
+			print('retain\n');
+		} else { apply(provider,null,token); print('stop\n'); }
+		return;
+	}
+	if (cmd=='cancel') { transaction(s=>{ if (s.pending[provider]?.token==token) delete s.pending[provider]; }); transaction(pruneRules); return; }
+	if (cmd=='can-release') { releaseLegacy(provider,false); return; }
+	if (cmd=='release') {
+		const expired=getenv('OPENWRT_PANEL_DNS_EXPIRED'), observed=load();
+		if (expired && (observed.active[provider]?.generation!=expired || observed.pending[provider])) fail('stale',{});
+		const old=legacy(c), guard=lock('legacy.lock');
+		let migrated=releaseLegacy(provider,true); guard.close();
+		if (load().active[provider] || load().pending[provider]) apply(provider,null,null,expired);
+		if (migrated) reloadInstances(map(filter(old,m=>m.owner==provider),m=>m.instance));
+		return;
+	}
+	fail('invalid',{});
+}
+try { main(); }
+catch(e) {
+	let error; try { error=json(e.message); } catch(_) { warn('DNS manager: ',e.message,'\n'); error={error:'io',resource:'dns-state'}; }
+	let message=sprintf('%J\n',{ok:false,...error});
+	if (cmd=='check' || cmd=='status') print(message); else warn(message);
+	exit(1);
+}

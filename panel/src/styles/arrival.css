@@ -1,0 +1,85 @@
+/* Signing in (login/arrival.js): the sign-in page's copy over the panel, the card gliding into
+   the sidebar, and the panel's surfaces held clear until the card has passed them. */
+
+/* !important: a tile that takes over a loading tile's glass sets --presence inline (ui/Tile.jsx). */
+html[data-arrival] .shell .glass:not([data-landed]) { --presence: 0 !important; }
+/* Signing out (login/departure.js): the sign-in page, held clear until the panel's copy lands on it. */
+html[data-departure] .page .glass:not([data-landed]) { --presence: 0 !important; }
+
+.arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The copy is drawn as it was: none of its own entrances replay, and nothing it does is eased
+   by a transition (the card is moved frame by frame). */
+.arrival *, .arrival *::before, .arrival *::after {
+  animation: none !important;
+  transition: none !important;
+}
+/* A clock figure that was turning when the copy was taken: without its animation the old figure
+   would stay over the new one. */
+.arrival .digit__out { display: none; }
+/* Bottom to top: the copy (which brings its own z-index: 1 as .page or .shell), the frost, the
+   card, and whatever travels on its own. */
+.arrival__page { position: absolute; z-index: 0; margin: 0; }
+.arrival__dust { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; }
+.arrival__card { position: absolute; z-index: 2; margin: 0; translate: none; scale: none; }
+/* What travels on its own when signing out: the panel's name and the clock's time. */
+.arrival__brand { position: absolute; z-index: 3; margin: 0; white-space: nowrap; }
+.arrival__time {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  translate: -50% -50%;
+  white-space: nowrap;
+  font-family: var(--hero-num);
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrival__check {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 21;
+}
+
+/* A tile condensing: a frost that clears as it forms, with a light running across it the way the
+   card went (--sheen-* are set per tile). */
+.glass--slab[data-condensing]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--sheen-angle), transparent 36%, rgb(255 255 255 / .46) 50%, transparent 64%)
+      var(--sheen-from) / var(--sheen-size) no-repeat,
+    rgb(var(--fog) / .42);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / .6),
+    inset 0 0 40px rgb(255 255 255 / .24);
+  animation: condense .95s cubic-bezier(.22, 1, .36, 1) both;
+}
+.glass--slab[data-polarity="dark"][data-condensing]::after {
+  background:
+    linear-gradient(var(--sheen-angle), transparent 36%, rgb(255 255 255 / .22) 50%, transparent 64%)
+      var(--sheen-from) / var(--sheen-size) no-repeat,
+    rgb(255 255 255 / .08);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / .28),
+    inset 0 0 40px rgb(255 255 255 / .08);
+  mix-blend-mode: plus-lighter;
+}
+@keyframes condense {
+  from { opacity: 0; }
+  18% { opacity: 1; }
+  to { opacity: 0; background-position: var(--sheen-to); }
+}

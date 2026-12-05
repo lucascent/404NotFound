@@ -1,0 +1,18 @@
+--- a/root/usr/share/ucode/fw4.uc
++++ b/root/usr/share/ucode/fw4.uc
+@@ -815,10 +815,14 @@
+ 		//
+ 
+ 		if (this.default_option("auto_includes")) {
++			let factory = fs.readfile('/usr/share/openwrt-panel/factory-services') || '';
++			let upnp_stopped = match(factory, /(^|\n)miniupnpd(\n|$)/) &&
++				!fs.stat('/var/run/openwrt-panel-services/miniupnpd');
+ 			for (let position in [ 'ruleset-pre', 'ruleset-post', 'table-pre', 'table-post', 'chain-pre', 'chain-post' ])
+ 				for (let chain in (position in [ 'chain-pre', 'chain-post' ]) ? fs.lsdir(`/usr/share/nftables.d/${position}`) : [ null ])
+ 					for (let path in fs.glob(`/usr/share/nftables.d/${position}${chain ? `/${chain}` : ''}/*.nft`))
+-						if (fs.access(path))
++						if (fs.access(path) && !(upnp_stopped &&
++						    match(path, /\/(table-post|chain-post\/(forward|dstnat|srcnat))\/20-miniupnpd\.nft$/)))
+ 							this.parse_include({ type: 'nftables', position, chain, path });
+ 		}
+ 

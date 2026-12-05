@@ -1,0 +1,342 @@
+--- a/luci-app-openclash/root/etc/init.d/openclash
++++ b/luci-app-openclash/root/etc/init.d/openclash
+@@ -13,13 +13,7 @@
+ 
+ [ -f /etc/openwrt_release ] && {
+ FW4=$(command -v fw4)
+-DEFAULT_DNSMASQ_CFGID="$(uci -q show "dhcp.@dnsmasq[0]" | awk 'NR==1 {split($0, conf, /[.=]/); print conf[2]}')"
+-if [ -f "/tmp/etc/dnsmasq.conf.$DEFAULT_DNSMASQ_CFGID" ]; then
+-   DNSMASQ_CONF_DIR="$(awk -F '=' '/^conf-dir=/ {print $2}' "/tmp/etc/dnsmasq.conf.$DEFAULT_DNSMASQ_CFGID")"
+-else
+-   DNSMASQ_CONF_DIR="/tmp/dnsmasq.d"
+-fi
+-DNSMASQ_CONF_DIR=${DNSMASQ_CONF_DIR%*/}
++
+ }
+ CLASH="/etc/openclash/clash"
+ CLASH_CONFIG="/etc/openclash"
+@@ -103,22 +97,6 @@
+    # caller of a cron triggered stop, crontab only makes crond reload the file
+    crontab $CRON_FILE
+ } >/dev/null 2>&1
+-
+-save_dnsmasq_server() {
+-   if [ -z "$1" ] || [ "$1" == "127.0.0.1#${dns_port}" ]; then
+-     return
+-   fi
+-
+-   uci -q add_list openclash.config.dnsmasq_server="$1"
+-}
+-
+-set_dnsmasq_server() {
+-   if [ -z "$1" ] || [ "$1" == "127.0.0.1#${dns_port}" ]; then
+-     return
+-   fi
+-
+-   uci -q add_list dhcp.@dnsmasq[0].server="$1"
+-}
+ 
+ load_ip_route_pass() {
+    local settype nftflag
+@@ -216,154 +194,13 @@
+ }
+ 
+ change_dnsmasq() {
+-   if ! /etc/init.d/dnsmasq enabled; then
+-      return
+-   fi
+-
+-   # 区域绕过黑名单
++   # Check the current generation before installing any private resolver snippets.
++   [ -n "$PANEL_DNS_TOKEN" ] || PANEL_DNS_TOKEN="$(/usr/libexec/openwrt-panel-dns prepare openclash "$$")" || return 1
++   DNSMASQ_CONF_DIR="$(/usr/libexec/openwrt-panel-dns rules openclash "$PANEL_DNS_TOKEN")" || return 1
+    load_ip_route_pass
+-
+-   # 第二 DNS 服务
+-   /usr/share/openclash/openclash_custom_domain_dns.sh
+-
+-   if [ "$1" -eq 1 ]; then
+-      if [ "$(uci_get_config "redirect_dns")" != "1" ]; then
+-         uci -q del openclash.config.dnsmasq_server
+-         config_load "dhcp"
+-         config_list_foreach "$(uci -q show dhcp.@dnsmasq[0].server |awk -F '.' '{print $2}')" "server" save_dnsmasq_server
+-         uci -q set openclash.config.dnsmasq_noresolv="$(uci -q get dhcp.@dnsmasq[0].noresolv)"
+-         uci -q set openclash.config.dnsmasq_resolvfile="$(uci -q get dhcp.@dnsmasq[0].resolvfile)"
+-      fi
+-      uci -q del dhcp.@dnsmasq[-1].server
+-      uci -q add_list dhcp.@dnsmasq[0].server=127.0.0.1#"$dns_port"
+-      uci -q delete dhcp.@dnsmasq[0].resolvfile
+-      uci -q set dhcp.@dnsmasq[0].noresolv=1
+-      uci -q set dhcp.@dnsmasq[0].localuse=1
+-      uci -q set openclash.config.redirect_dns=1
+-      uci -q set openclash.config.dnsmasq_cachesize="$(uci -q get dhcp.@dnsmasq[0].cachesize)"
+-      uci -q set dhcp.@dnsmasq[0].cachesize=0
+-      uci -q set openclash.config.cachesize_dns=1
+-   else
+-      # Remove residual Dnsmasq redirect left
+-      uci -q del_list dhcp.@dnsmasq[0].server="127.0.0.1#$dns_port"
+-      uci -q set openclash.config.redirect_dns=0
+-      uci -q set openclash.config.cachesize_dns=0
+-   fi
+-
+-   if [ "$1" -eq 1 ] && [ "$ipv6_dns" -eq 1 ] && [ -n "$(ip6tables -t mangle -L 2>&1 | grep -o 'Chain')" ]; then
+-      #dnsmasq answer ipv6
+-      uci -q set openclash.config.dnsmasq_filter_aaaa="$(uci -q get dhcp.@dnsmasq[0].filter_aaaa)"
+-      uci -q set dhcp.@dnsmasq[0].filter_aaaa=0
+-      uci -q set openclash.config.filter_aaaa_dns=1
+-   else
+-      uci -q set openclash.config.filter_aaaa_dns=0
+-   fi
+-
+-   uci -q commit openclash
+-   uci -q commit dhcp
+-   /etc/init.d/dnsmasq restart
+-} >/dev/null 2>&1
+-
+-revert_dnsmasq()
+-{
+-   if ! /etc/init.d/dnsmasq enabled; then
+-      return
+-   fi
+-
+-   redirect_dns=$(uci_get_config "redirect_dns")
+-   dnsmasq_server=$(uci_get_config "dnsmasq_server")
+-   dnsmasq_noresolv=$(uci_get_config "dnsmasq_noresolv")
+-   dnsmasq_resolvfile=$(uci_get_config "dnsmasq_resolvfile")
+-   cachesize_dns=$(uci_get_config "cachesize_dns")
+-   dnsmasq_cachesize=$(uci_get_config "dnsmasq_cachesize")
+-   filter_aaaa_dns=$(uci_get_config "filter_aaaa_dns")
+-   dnsmasq_filter_aaaa=$(uci_get_config "dnsmasq_filter_aaaa")
+-   default_resolvfile=$(uci_get_config "default_resolvfile")
+-
+-   rm -rf ${DNSMASQ_CONF_DIR}/dnsmasq_openclash_custom_domain.conf
+-   rm -rf ${DNSMASQ_CONF_DIR}/dnsmasq_openclash_chnroute_pass.conf
+-   rm -rf ${DNSMASQ_CONF_DIR}/dnsmasq_openclash_chnroute6_pass.conf
+-
+-   [ "$redirect_dns" -eq 1 ] && {
+-      uci -q del dhcp.@dnsmasq[-1].server
+-      [ -n "$dnsmasq_server" ] && {
+-         config_load "openclash"
+-         config_list_foreach "config" "dnsmasq_server" set_dnsmasq_server
+-      }
+-
+-      if [ "$dnsmasq_noresolv" == "0" ] || [ -z "$dnsmasq_noresolv" ] || [ -z "$(uci -q show dhcp.@dnsmasq[0].server)" ]; then
+-         uci -q set dhcp.@dnsmasq[0].noresolv=0
+-         if [ -n "$dnsmasq_resolvfile" ] && [ -n "$(grep nameserver $dnsmasq_resolvfile)" ]; then
+-            uci -q set dhcp.@dnsmasq[0].resolvfile="$dnsmasq_resolvfile"
+-         elif [ -n "$default_resolvfile" ] && [ -n "$(grep nameserver $default_resolvfile)" ]; then
+-            uci -q set dhcp.@dnsmasq[0].resolvfile="$default_resolvfile"
+-         elif [ -s "/tmp/resolv.conf.d/resolv.conf.auto" ] && [ -n "$(grep "nameserver" /tmp/resolv.conf.d/resolv.conf.auto)" ]; then
+-            uci -q set dhcp.@dnsmasq[0].resolvfile=/tmp/resolv.conf.d/resolv.conf.auto
+-            uci -q set openclash.config.default_resolvfile=/tmp/resolv.conf.d/resolv.conf.auto
+-         elif [ -s "/tmp/resolv.conf.auto" ] && [ -n "$(grep "nameserver" /tmp/resolv.conf.auto)" ]; then
+-            uci -q set dhcp.@dnsmasq[0].resolvfile=/tmp/resolv.conf.auto
+-            uci -q set openclash.config.default_resolvfile=/tmp/resolv.conf.auto
+-         else
+-            uci -q set dhcp.@dnsmasq[0].resolvfile=/tmp/resolv.conf.d/resolv.conf.auto
+-            uci -q set openclash.config.default_resolvfile=/tmp/resolv.conf.d/resolv.conf.auto
+-         fi
+-         uci -q set dhcp.@dnsmasq[0].localuse=1
+-      fi
+-   }
+-
+-   [ "$cachesize_dns" -eq 1 ] && {
+-      uci -q set dhcp.@dnsmasq[0].cachesize="$dnsmasq_cachesize"
+-      uci -q set openclash.config.cachesize_dns=0
+-      uci -q delete openclash.config.dnsmasq_cachesize
+-   }
+-
+-   [ "$filter_aaaa_dns" -eq 1 ] && {
+-      uci -q set dhcp.@dnsmasq[0].filter_aaaa="$dnsmasq_filter_aaaa"
+-      uci -q set openclash.config.filter_aaaa_dns=0
+-      uci -q delete openclash.config.dnsmasq_filter_aaaa
+-   }
+-
+-   [ "$redirect_dns" -eq 1 ] && {
+-      uci -q set openclash.config.redirect_dns=0
+-      uci -q del openclash.config.dnsmasq_server
+-   }
+-
+-   uci -q commit dhcp
+-   uci -q commit openclash
+-
+-   masq_port=$(uci -q get dhcp.@dnsmasq[0].port)
+-   if [ "$(nslookup www.apple.com 127.0.0.1:${masq_port} >/dev/null 2>&1 || echo $?)" = "1" ]; then
+-      resolv_file=$(uci -q get dhcp.@dnsmasq[0].resolvfile)
+-      [ -z "$resolv_file" ] && resolv_file="/tmp/resolv.conf.d/resolv.conf.auto"
+-      wan_dns=$(/usr/share/openclash/openclash_get_network.lua "dns")
+-      wan6_dns=$(/usr/share/openclash/openclash_get_network.lua "dns6")
+-      mkdir -p "$(dirname "$resolv_file")"
+-      touch "$resolv_file"
+-
+-      if [ -n "$wan_dns" ]; then
+-         echo "# Interface lan" > "$resolv_file"
+-         for dns in $wan_dns; do
+-            echo "nameserver $dns" >> "$resolv_file"
+-         done
+-      fi
+-      if [ -n "$wan6_dns" ]; then
+-         echo "# Interface LAN6" >> "$resolv_file"
+-         for dns6 in $wan6_dns; do
+-            echo "nameserver $dns6" >> "$resolv_file"
+-         done
+-      fi
+-      if [ -z "$wan_dns" ] && [ -z "$wan6_dns" ]; then
+-         cat > "$resolv_file" <<-EOF
+-# Interface lan
+-nameserver 119.29.29.29
+-nameserver 8.8.8.8
+-EOF
+-      fi
+-   fi
+-
+-   /etc/init.d/dnsmasq restart
+-
+-} >/dev/null 2>&1
++   /usr/share/openclash/openclash_custom_domain_dns.sh "$PANEL_DNS_TOKEN" || return 1
++   /usr/libexec/openwrt-panel-dns activate openclash "$PANEL_DNS_TOKEN"
++}
+ 
+ start_fail()
+ {
+@@ -834,7 +671,7 @@
+ 
+    # redirect dns setting after core started, prevent core dns lookup failure
+    if [ "$1" == "start" ]; then
+-      change_dnsmasq "$enable_redirect_dns"
++      change_dnsmasq "$enable_redirect_dns" || { LOG_ERROR "DNS configuration refused"; [ "$(/usr/libexec/openwrt-panel-dns abort openclash "$PANEL_DNS_TOKEN")" = stop ] && stop; return 1; }
+       set_firewall
+       LOG_TIP "OpenClash Start Successful!"
+    else
+@@ -1452,7 +1289,7 @@
+       fi
+    fi
+ 
+-   DNSPORT=$(uci -q get dhcp.@dnsmasq[0].port)
++   DNSPORT=$(uci -q get "dhcp.$(/usr/libexec/openwrt-panel-dns instance openclash).port")
+    if [ -z "$DNSPORT" ]; then
+       DNSPORT=$(netstat -nlp |grep -E '127.0.0.1:.*dnsmasq' |awk -F '127.0.0.1:' '{print $2}' |awk '{print $1}' |head -1 || echo 53)
+    fi
+@@ -2287,7 +2124,7 @@
+       fi
+    fi
+ 
+-   DNSPORT=$(uci -q get dhcp.@dnsmasq[0].port)
++   DNSPORT=$(uci -q get "dhcp.$(/usr/libexec/openwrt-panel-dns instance openclash).port")
+    if [ -z "$DNSPORT" ]; then
+       DNSPORT=$(netstat -nlp |grep -E '127.0.0.1:.*dnsmasq' |awk -F '127.0.0.1:' '{print $2}' |awk '{print $1}' |head -1 || echo 53)
+    fi
+@@ -3807,6 +3644,7 @@
+       exit 0
+    fi
+ 
++   PANEL_DNS_TOKEN="$(/usr/libexec/openwrt-panel-dns prepare openclash "$$")" || exit 1
+    LOG_TIP "OpenClash Start Running..."
+ 
+    {
+@@ -3912,6 +3750,7 @@
+ {
+    get_config
+ 
++   /usr/libexec/openwrt-panel-dns release openclash || exit 1
+    LOG_TIP "OpenClash Stoping..."
+    LOG_OUT "Step 1: Backup The Current Groups State..."
+ 
+@@ -3939,9 +3778,6 @@
+          procd_running "openclash" >/dev/null && sleep 1 || break
+       done
+ 
+-      LOG_OUT "Step 4: Restart Dnsmasq..."
+-      revert_dnsmasq
+-
+       LOG_OUT "Step 5: Delete OpenClash Residue File..."
+       LOG_TIP "OpenClash Already Stop!"
+ 
+@@ -3950,10 +3786,7 @@
+                 /tmp/openclash_cdn_info.json \
+                 /tmp/openclash.change \
+                 /tmp/openclash_announcement \
+-                /tmp/openclash_tpl_cache \
+-                ${DNSMASQ_CONF_DIR}/dnsmasq_openclash_chnroute_pass.conf \
+-                ${DNSMASQ_CONF_DIR}/dnsmasq_openclash_chnroute6_pass.conf \
+-                ${DNSMASQ_CONF_DIR}/dnsmasq_openclash_custom_domain.conf
++                /tmp/openclash_tpl_cache
+       fi
+ 
+       del_cron
+@@ -3975,6 +3808,7 @@
+ {
+    echo "OpenClash Restart..."
+    LOG_TIP "OpenClash Restart..."
++   [ "$(uci_get_config enable)" != 1 ] || /usr/libexec/openwrt-panel-dns guard openclash || return 1
+    check_run_quick
+    stop_service
+    start
+@@ -4036,7 +3870,7 @@
+    if pidof clash >/dev/null && [ "$enable" == "1" ] && [ "$1" == "restore" ]; then
+       do_run_mode
+       # used for config subscribe, not background for avoiding system unready
+-      check_core_status
++      check_core_status start
+    fi
+ } >/dev/null 2>&1
+ 
+--- a/luci-app-openclash/root/usr/share/openclash/openclash_watchdog.sh
++++ b/luci-app-openclash/root/usr/share/openclash/openclash_watchdog.sh
+@@ -408,22 +408,7 @@
+       fi
+    fi
+ 
+-## DNS转发劫持
+-   if [ "$enable_redirect_dns" = "1" ]; then
+-      if [ -z "$(uci -q get dhcp.@dnsmasq[0].server |grep "$dns_port")" ] || [ ! -z "$(uci -q get dhcp.@dnsmasq[0].server |awk -F ' ' '{print $2}')" ]; then
+-         LOG_WATCHDOG "Force Reset DNS Hijack..."
+-         uci -q del dhcp.@dnsmasq[-1].server
+-         uci -q add_list dhcp.@dnsmasq[0].server=127.0.0.1#"$dns_port"
+-         uci -q delete dhcp.@dnsmasq[0].resolvfile
+-         uci -q set dhcp.@dnsmasq[0].noresolv=1
+-         [ "$disable_masq_cache" -eq 1 ] && {
+-            uci -q set dhcp.@dnsmasq[0].cachesize=0
+-         }
+-         uci -q commit dhcp
+-         /etc/init.d/dnsmasq restart >/dev/null 2>&1
+-      fi
+-   fi
+-
++## dnsmasq renders the committed per-instance policy. The watchdog must never rewrite DHCP UCI.
+ ##Dler Cloud Checkin
+    /usr/share/openclash/openclash_oix_checkin.lua >/dev/null 2>&1
+ 
+--- a/luci-app-openclash/root/usr/share/openclash/openclash_custom_domain_dns.sh
++++ b/luci-app-openclash/root/usr/share/openclash/openclash_custom_domain_dns.sh
+@@ -15,16 +15,9 @@
+ set_lock
+ 
+ # 获取默认的 DNSMASQ 配置 ID
+-DEFAULT_DNSMASQ_CFGID="$(uci -q show "dhcp.@dnsmasq[0]" | awk 'NR==1 {split($0, conf, /[.=]/); print conf[2]}')"
+-# 从 conf-dir 行中提取配置目录路径
+-if [ -f "/tmp/etc/dnsmasq.conf.$DEFAULT_DNSMASQ_CFGID" ]; then
+-   DNSMASQ_CONF_DIR="$(awk -F '=' '/^conf-dir=/ {print $2}' "/tmp/etc/dnsmasq.conf.$DEFAULT_DNSMASQ_CFGID")"
+-else
+-   DNSMASQ_CONF_DIR="/tmp/dnsmasq.d"
+-fi
+-# 设置 DNSMASQ_CONF_DIR，并去除路径末尾的斜杠
+-DNSMASQ_CONF_DIR=${DNSMASQ_CONF_DIR%*/}
+-rm -rf ${DNSMASQ_CONF_DIR}/dnsmasq_openclash_custom_domain.conf >/dev/null 2>&1
++# Rules are private to the proposed generation, including edits made from LuCI.
++DNSMASQ_CONF_DIR="$(/usr/libexec/openwrt-panel-dns rules openclash "$1")" || exit 1
++rm -f "$DNSMASQ_CONF_DIR/dnsmasq_openclash_custom_domain.conf"
+ if [ "$(uci_get_config "enable_custom_domain_dns_server")" = "1" ] && [ "$(uci_get_config "enable_redirect_dns")" = "1" ]; then
+    LOG_OUT "Setting Secondary DNS Server List..."
+ 
+@@ -34,8 +27,8 @@
+    }
+ 
+    if [ -s "/etc/openclash/custom/openclash_custom_domain_dns.list" ]; then
+-      mkdir -p ${DNSMASQ_CONF_DIR}
+-      awk -v tag="$custom_domain_dns_server" '!/^$/&&!/^#/{printf("server=/%s/"'tag'"\n",$0)}' /etc/openclash/custom/openclash_custom_domain_dns.list >>${DNSMASQ_CONF_DIR}/dnsmasq_openclash_custom_domain.conf 2>/dev/null
++      mkdir -p "$DNSMASQ_CONF_DIR"
++      awk -v tag="$custom_domain_dns_server" '!/^$/&&!/^#/{printf("server=/%s/"'tag'"\n",$0)}' /etc/openclash/custom/openclash_custom_domain_dns.list >>"$DNSMASQ_CONF_DIR/dnsmasq_openclash_custom_domain.conf" 2>/dev/null
+    fi
+ fi
+ 

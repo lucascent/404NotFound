@@ -1,0 +1,618 @@
+/* Controls cut into the glass. Wells are lighter than light glass and darker than smoked glass,
+   so whatever is typed into them only gains contrast; their colours come from the surface they
+   sit in (material.css). */
+
+.field-wrap { min-width: 0; }
+
+/* A capsule of lighter glass floating on the card rather than a well cut into it: a fine ring
+   lit from above, the icon in a small round chip. On focus the capsule lifts, the ring turns to
+   the accent and the chip fills with ink, its icon turning to the glass colour. */
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 58px;
+  border-radius: var(--r-pill);
+  background: rgb(var(--well) / calc(var(--well-a) * .85));
+  box-shadow:
+    0 1px 2px rgb(var(--sh) / .06),
+    0 10px 22px -16px rgb(var(--sh) / .55);
+  transition: background-color var(--t) var(--ease), box-shadow .45s var(--ease), translate .45s var(--ease);
+}
+.field::before,
+.field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity .45s var(--ease);
+}
+.field::before {
+  background: linear-gradient(170deg, rgb(var(--well-edge) / var(--well-edge-a)), rgb(var(--ink) / .1) 55%, rgb(var(--ink) / .16));
+}
+.field::after {
+  padding: 1.5px;
+  background: linear-gradient(110deg, rgb(var(--accent-deep)), rgb(var(--accent)) 50%, rgb(var(--accent-glow)));
+  opacity: 0;
+}
+@media (hover: hover) {
+  .field:hover { background: rgb(var(--well) / var(--well-hover-a)); }
+}
+.field:focus-within {
+  translate: 0 -1px;
+  background: rgb(var(--well) / var(--well-focus-a));
+  box-shadow:
+    0 0 0 5px rgb(var(--accent) / .12),
+    0 16px 30px -18px rgb(var(--accent-glow) / .8);
+}
+.field:focus-within::after { opacity: 1; }
+.field:focus-within::before { opacity: 0; }
+/* Rejected sign-in adds a danger ring to unfocused fields. */
+.form:has(.alert) .field:not(:focus-within)::before {
+  background: rgb(var(--danger) / .45);
+}
+
+.field__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: 12px;
+  border-radius: 50%;
+  background: rgb(var(--ink) / .06);
+  color: rgb(var(--ink-2));
+  transition: background-color .35s var(--ease), color .35s var(--ease), scale .45s var(--spring);
+}
+.field__icon svg { width: 17px; height: 17px; }
+.field:focus-within .field__icon {
+  background: rgb(var(--ink));
+  color: rgb(var(--fog));
+  scale: 1.06;
+}
+
+/* What is typed, drawn over the input (controls.jsx Mirror). It sits exactly on the input's
+   text box, so letters land where the input's own caret expects them. */
+.field__mirror {
+  position: absolute;
+  left: 58px;
+  right: 16px;
+  top: 21px;
+  bottom: 5px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  font-size: 16px;
+  letter-spacing: .02em;
+  white-space: pre;
+  color: rgb(var(--ink));
+  pointer-events: none;
+}
+.field:not([data-icon]) .field__mirror { left: 24px; }
+.field[data-action] .field__mirror { right: 65px; }
+.field .field__input { color: transparent; -webkit-text-fill-color: transparent; }
+.field[data-masked] .field__input { caret-color: transparent; }
+.field[data-masked] .field__input::selection { background: transparent; }
+/* A browser's autofill preview is not in the value, so the input shows it itself. */
+.field .field__input:-webkit-autofill { -webkit-text-fill-color: rgb(var(--ink)); }
+.field .field__input:-webkit-autofill ~ .field__mirror { visibility: hidden; }
+
+.glyph { display: inline-block; flex: none; }
+.glyph[data-state="in"] { animation: glyph-in .42s var(--ease) both; animation-delay: calc(min(var(--i, 0), 14) * 26ms); }
+/* Still being composed by an input method (pinyin before it becomes 主机). */
+.glyph[data-marked] { text-decoration: underline 1.5px rgb(var(--link) / .75); text-underline-offset: .28em; }
+@keyframes glyph-in { from { opacity: 0; translate: 0 .45em; filter: blur(3px); } }
+
+/* Password dots: each one pops up, flashing the accent before settling into ink; a deleted one
+   shrinks away and closes its gap. */
+.glyph[data-dot] {
+  width: 7px;
+  height: 7px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: rgb(var(--ink));
+}
+.glyph[data-dot][data-state="in"] { animation: dot-in .5s var(--spring) both; }
+.glyph[data-dot][data-state="out"] { animation: dot-out .16s var(--ease) forwards; }
+/* A deleted letter goes at once: the input's own caret has already moved. */
+.glyph[data-state="out"]:not([data-dot]) { display: none; }
+@keyframes dot-in {
+  0% { scale: 0; translate: 0 -6px; background: rgb(var(--accent)); box-shadow: 0 0 0 0 rgb(var(--accent) / .6); }
+  55% { scale: 1.45; translate: 0 0; background: rgb(var(--accent)); box-shadow: 0 0 0 6px rgb(var(--accent) / 0); }
+  100% { scale: 1; }
+}
+@keyframes dot-out { to { scale: 0; opacity: 0; width: 0; margin: 0; } }
+.glyph-caret {
+  flex: none;
+  width: 1.5px;
+  height: 1.2em;
+  margin: 0 1px;
+  border-radius: 1px;
+  background: rgb(var(--link));
+  animation: blink 1.1s steps(2, start) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .glyph[data-state] { animation: none !important; }
+  .glyph[data-state="out"] { display: none; }
+}
+
+.field__input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  border: 0;
+  outline: 0;
+  background: none;
+  padding: 21px 16px 5px 12px;
+  letter-spacing: .02em;
+  font-size: 16px;
+  color: rgb(var(--ink));
+  caret-color: rgb(var(--link));
+}
+.field:not([data-icon]) .field__input { padding-left: 24px; }
+/* The field draws its own show-password eye and caps-lock hint, so the browser's are hidden:
+   Edge's reveal and clear buttons, Safari's caps-lock and autofill-key badges. */
+.field__input::-ms-reveal,
+.field__input::-ms-clear { display: none; }
+.field__input::-webkit-caps-lock-indicator,
+.field__input::-webkit-credentials-auto-fill-button,
+.field__input::-webkit-strong-password-auto-fill-button {
+  display: none !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+.field__input:-webkit-autofill {
+  -webkit-text-fill-color: rgb(var(--ink));
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+
+.field__label {
+  position: absolute;
+  left: 58px;
+  top: 50%;
+  translate: 0 -50%;
+  scale: 1;
+  transform-origin: 0 50%;
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: .06em;
+  color: rgb(var(--ink-2));
+  white-space: nowrap;
+  pointer-events: none;
+  transition: translate .45s var(--spring), scale .45s var(--spring), color var(--t);
+}
+.field:not([data-icon]) .field__label { left: 24px; }
+/* Lifted by the same :focus-within that draws the focus ring: Chrome stops matching :focus on
+   the input while the window is in the background, and the two would disagree. */
+.field:focus-within .field__label,
+.field__input:not(:placeholder-shown) + .field__label,
+.field__input:-webkit-autofill + .field__label {
+  translate: 0 -128%;
+  scale: .76;
+}
+/* --link is the deep accent on light glass and the pale one on smoked glass. */
+.field:focus-within .field__label { color: rgb(var(--link)); }
+
+.field__action {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: rgb(var(--ink-2));
+  cursor: pointer;
+  transition: background-color var(--t-fast), color var(--t-fast);
+}
+@media (hover: hover) {
+  .field__action:hover { background: rgb(var(--ink) / .07); color: rgb(var(--ink)); }
+}
+
+.field-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 0 22px;
+  font-size: 12.5px;
+  color: rgb(var(--ink-2));
+}
+
+/* Buttons. The primary one is glass tinted with the accent and lit from inside. */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t) var(--ease), filter var(--t) var(--ease), opacity var(--t) var(--ease);
+}
+.btn--block { display: flex; width: 100%; }
+
+/* The primary button is ink on the glass. Until there is something to send it is only an
+   outline; once there is, the ink fills it from the left. On hover a light runs across it. */
+.btn--primary {
+  color: rgb(var(--fog));
+  font-weight: 500;
+  letter-spacing: .32em;
+  background: linear-gradient(rgb(var(--ink)), rgb(var(--ink))) no-repeat 0 0 / 100% 100%;
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--ink) / .9),
+    0 16px 30px -18px rgb(var(--sh) / .9);
+  transition:
+    background-size .7s var(--ease), color .45s var(--ease), box-shadow var(--t) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+.btn--primary:lang(en) { letter-spacing: .12em; }
+.btn--primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .26) 50%, transparent 70%);
+  translate: -110% 0;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled)::before { translate: 110% 0; transition: translate 1s var(--ease); }
+}
+.btn--primary svg { transition: translate .45s var(--spring); }
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled) svg:last-child { translate: 5px 0; }
+}
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled) {
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--ink)),
+      0 22px 36px -18px rgb(var(--sh));
+  }
+}
+.btn--primary:active:not(:disabled) { transform: scale(.985); }
+
+.btn--quiet {
+  color: rgb(var(--ink));
+  font-weight: 500;
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a)), 0 1px 3px rgb(var(--sh) / .1);
+}
+@media (hover: hover) {
+  .btn--quiet:hover { background: rgb(var(--well) / var(--well-focus-a)); }
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+  filter: saturate(.6);
+  box-shadow: none;
+}
+.btn--primary:disabled {
+  opacity: 1;
+  filter: none;
+  color: rgb(var(--ink-2));
+  background-size: 0% 100%;
+  box-shadow: inset 0 0 0 1px rgb(var(--ink) / .24);
+}
+.btn[aria-busy="true"] { cursor: progress; }
+.btn[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / .3) 50%, transparent 70%);
+  translate: -100% 0;
+  animation: sheen 1.2s var(--ease-in-out) infinite;
+}
+@keyframes sheen { to { translate: 100% 0; } }
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgb(var(--link));
+  text-decoration: none;
+  cursor: pointer;
+}
+.link {
+  background: linear-gradient(currentColor, currentColor) no-repeat 4px calc(100% - 1px) / 0 1px;
+  transition: background-size .45s var(--ease), color var(--t);
+}
+@media (hover: hover) {
+  .link:hover { background-size: calc(100% - 8px) 1px; }
+}
+.link:disabled { cursor: default; opacity: .6; background-size: 0 1px; }
+.link--quiet { color: rgb(var(--ink-2)); }
+@media (hover: hover) {
+  .link--quiet:hover { color: rgb(var(--ink)); }
+}
+
+/* One-time code: six wells over one real input. */
+.code {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+.code__cell {
+  flex: 1;
+  min-width: 0;
+  height: 62px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-md);
+  background: rgb(var(--well) / calc(var(--well-a) * .85));
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--ink) / .1),
+    inset 0 1px 0 rgb(var(--well-edge) / var(--well-edge-a)),
+    0 10px 22px -16px rgb(var(--sh) / .55);
+  font: 300 28px/1 var(--font-card);
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--ink));
+  transition: background-color var(--t), box-shadow var(--t);
+}
+.code__cell:nth-child(4) { margin-left: 10px; }
+.code__cell[data-filled] { animation: pop .24s var(--spring); }
+.code[data-focused] .code__cell[data-active] {
+  background: rgb(var(--well) / var(--well-focus-a));
+  box-shadow:
+    inset 0 0 0 1.5px rgb(var(--accent)),
+    0 0 0 5px rgb(var(--accent) / .12),
+    0 16px 30px -18px rgb(var(--accent-glow) / .8);
+}
+.code[data-focused] .code__cell[data-active]::after {
+  content: "";
+  width: 2px;
+  height: 26px;
+  border-radius: 1px;
+  background: rgb(var(--link));
+  animation: blink 1.1s steps(2, start) infinite;
+}
+.code__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  color: transparent;
+  caret-color: transparent;
+  background: none;
+  cursor: text;
+}
+@keyframes pop { from { scale: .86; } }
+@keyframes blink { to { visibility: hidden; } }
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+  font-size: 14px;
+  color: rgb(var(--ink-2));
+  cursor: pointer;
+  user-select: none;
+}
+.switch__input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow:
+    inset 0 1.5px 3px rgb(var(--sh) / calc(var(--well-shade-a) * 1.6)),
+    inset 0 0 0 1px rgb(var(--hairline));
+  cursor: pointer;
+  transition: background-color var(--t) var(--ease);
+}
+.switch__input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / .28);
+  transition: translate var(--t) var(--spring);
+}
+.switch__input:checked { background: rgb(var(--accent)); }
+.switch__input:checked::before { translate: 18px 0; }
+
+/* Checkbox. The box is a recessed well like the switch track. Checking it drops a bead of
+   accent into the well that swells from a circle to the box's shape, sends out a ring that
+   fades as it spreads, then draws the tick left to right. Every step is a transition, not a
+   keyframe, so boxes that are already checked when a page loads sit still. */
+input[type="checkbox"]:not(.switch__input) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border-radius: 7px;
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow:
+    inset 0 1px 2.5px rgb(var(--sh) / calc(var(--well-shade-a) * 1.6)),
+    inset 0 0 0 1.25px rgb(var(--ink) / .26);
+  vertical-align: -5px;
+  cursor: pointer;
+  transition: scale var(--t) var(--spring), box-shadow var(--t-fast) var(--ease);
+}
+input[type="checkbox"]:not(.switch__input)::before,
+input[type="checkbox"]:not(.switch__input)::after {
+  content: "";
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+/* The bead. */
+input[type="checkbox"]:not(.switch__input)::before {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(160deg, rgb(var(--accent-hi)), rgb(var(--accent-lo)));
+  box-shadow:
+    0 0 0 0 rgb(var(--accent-glow) / .5),
+    0 2px 6px -1px rgb(var(--accent-deep) / .55),
+    inset 0 1px 0 rgb(255 255 255 / .28);
+  opacity: 0;
+  scale: .25;
+  transition:
+    scale var(--t-fast) var(--ease),
+    opacity var(--t-fast) var(--ease),
+    border-radius var(--t-fast) var(--ease),
+    box-shadow 0s;
+}
+/* The tick, revealed left to right so it reads as being drawn. */
+input[type="checkbox"]:not(.switch__input)::after {
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 6.4 4.9 9 9.9 3.2' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.2 6.4 4.9 9 9.9 3.2' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path .1s var(--ease);
+}
+input[type="checkbox"]:not(.switch__input):checked { box-shadow: inset 0 0 0 1.25px transparent; }
+input[type="checkbox"]:not(.switch__input):checked::before {
+  opacity: 1;
+  scale: 1;
+  border-radius: 7px;
+  box-shadow:
+    0 0 0 9px rgb(var(--accent-glow) / 0),
+    0 2px 6px -1px rgb(var(--accent-deep) / .55),
+    inset 0 1px 0 rgb(255 255 255 / .28);
+  transition:
+    scale var(--t-slow) var(--spring),
+    opacity .12s linear,
+    border-radius var(--t) var(--settle) .06s,
+    box-shadow .62s var(--ease);
+}
+input[type="checkbox"]:not(.switch__input):checked::after {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path var(--t) var(--ease) .1s;
+}
+/* Some, not all: a bar instead of a tick. */
+input[type="checkbox"]:not(.switch__input):indeterminate::before { opacity: 1; scale: 1; border-radius: 7px; }
+input[type="checkbox"]:not(.switch__input):indeterminate::after {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  -webkit-mask: none;
+  mask: none;
+  clip-path: inset(0 0 0 0);
+}
+input[type="checkbox"]:not(.switch__input):hover:not(:checked, :disabled) {
+  box-shadow:
+    inset 0 1px 2.5px rgb(var(--sh) / calc(var(--well-shade-a) * 1.6)),
+    inset 0 0 0 1.25px rgb(var(--accent) / .7);
+}
+input[type="checkbox"]:not(.switch__input):active:not(:disabled),
+label:active > input[type="checkbox"]:not(.switch__input, :disabled) { scale: .82; transition-duration: .1s; }
+input[type="checkbox"]:not(.switch__input):focus-visible { outline-offset: 2px; }
+input[type="checkbox"]:not(.switch__input):disabled { opacity: .45; cursor: default; }
+label:has(> input[type="checkbox"]:not(.switch__input)) { cursor: pointer; }
+@media (forced-colors: active) {
+  input[type="checkbox"]:not(.switch__input) { appearance: auto; -webkit-appearance: auto; }
+  input[type="checkbox"]:not(.switch__input)::before,
+  input[type="checkbox"]:not(.switch__input)::after { content: none; }
+}
+
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: rgb(var(--danger-bg));
+  color: rgb(var(--danger));
+  font-size: 13.5px;
+  line-height: 1.5;
+  animation: alert-in var(--t-slow) var(--ease);
+}
+.alert svg { flex: none; margin-top: 1px; }
+@keyframes alert-in { from { opacity: 0; translate: 0 -4px; } }
+
+/* ScrollArea (src/ui/ScrollArea.jsx): the system scrollbar is hidden and a thin ink thumb floats
+   over the box's right edge instead, taking no room. It shows while the list scrolls or the
+   pointer is over it, fades a moment after, and widens and darkens under the pointer or while
+   dragged. The rail lets the pointer through to the list; only the thumb catches it, through a
+   10px hit strip around its 4px. Set --rail-top / --rail-bottom / --rail-right on the frame to
+   place it. */
+.scrollarea { position: relative; min-height: 0; }
+.scrollarea__box {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.scrollarea__box::-webkit-scrollbar { display: none; }
+.scrollarea__rail {
+  position: absolute;
+  z-index: 2;
+  top: var(--rail-top, 6px);
+  bottom: var(--rail-bottom, 6px);
+  right: var(--rail-right, 0px);
+  width: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .42s var(--ease) .5s;
+}
+.scrollarea[data-fits] > .scrollarea__rail { display: none; }
+.scrollarea[data-scrolling] > .scrollarea__rail,
+.scrollarea[data-dragging] > .scrollarea__rail { opacity: 1; transition: opacity var(--t-fast) var(--ease); }
+@media (hover: hover) {
+  .scrollarea:hover > .scrollarea__rail { opacity: 1; transition: opacity var(--t-fast) var(--ease); }
+}
+.scrollarea__thumb {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 4px;
+  border-radius: var(--r-pill);
+  background: rgb(var(--ink) / .24);
+  pointer-events: auto;
+  touch-action: none;
+  transition: width var(--t-fast) var(--ease), right var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+.scrollarea__thumb::before { content: ""; position: absolute; inset: 0 -3px; }
+@media (hover: hover) {
+  .scrollarea__thumb:hover { right: 2px; width: 6px; background: rgb(var(--ink) / .4); }
+}
+.scrollarea[data-dragging] .scrollarea__thumb { right: 2px; width: 6px; background: rgb(var(--ink) / .48); }
+.scrollarea[data-dragging] { user-select: none; -webkit-user-select: none; }
+/* On a touch screen the thumb only shows where the list is; dragging the list itself scrolls it. */
+@media (hover: none) {
+  .scrollarea__thumb { pointer-events: none; }
+}

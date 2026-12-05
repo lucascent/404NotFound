@@ -1,0 +1,16 @@
+--- a/custom/luci-app-turboacc/root/etc/uci-defaults/turboacc
++++ b/custom/luci-app-turboacc/root/etc/uci-defaults/turboacc
+@@ -35,8 +35,11 @@ fi
+ uci -q commit "turboacc"
+ [ "$firewall_migrated" -eq 0 ] || uci -q commit firewall
+ 
+-/etc/init.d/turboacc enable >/dev/null 2>&1
+-/etc/init.d/turboacc start >/dev/null 2>&1
++if [ ! -x /usr/libexec/openwrt-panel-runtime ] ||
++   ! /usr/libexec/openwrt-panel-runtime managed turboacc; then
++	/etc/init.d/turboacc enable >/dev/null 2>&1
++	/etc/init.d/turboacc start >/dev/null 2>&1
++fi
+ 
+ # Installed on a running system, load the new firewall settings now
+ if [ "$firewall_migrated" -eq 1 ] && ubus call service list '{ "name": "firewall" }' 2>/dev/null | grep -q '"firewall"'; then

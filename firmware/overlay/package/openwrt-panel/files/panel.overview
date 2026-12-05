@@ -1,0 +1,271 @@
+#!/usr/bin/ucode
+'use strict';
+
+import * as fs from 'fs';
+import { cursor } from 'uci';
+import { cached, cpu, cpuInfo, diskNames, disks, dmi, layoutGet, layoutSet,
+         nics, numberValue, put, sensors, textFile } from '/usr/share/openwrt-panel/openwrt-panel-overview.uc';
+
+const methods = {
+	probe: {}, cpu: {}, sensors: {}, disks: {}, modem: {}, vpn: {},
+	layout_get: {}, layout_set: { layout: null }
+};
+function reply(value) { print(sprintf('%J\n', value)); }
+if (ARGV[0] == 'list') { reply(methods); exit(0); }
+
+const sys = '/sys', proc = '/proc';
+const paths = {
+	smartctl: ['/usr/sbin/smartctl'], mmcli: ['/usr/bin/mmcli'], wg: ['/usr/bin/wg'],
+	tailscale: ['/usr/sbin/tailscale', '/usr/bin/tailscale'],
+	'zerotier-cli': ['/usr/bin/zerotier-cli', '/usr/sbin/zerotier-cli']
+};
+function binary(name) {
+	for (let path in paths[name]) if (fs.access(path, 'x')) return path;
+	return null;
+}
+
+function milliseconds() {
+	const t = clock(true);
+	return t[0] * 1000 + t[1] / 1000000;
+}
+const deadline = milliseconds() + 10000;
+
+// system(argv, timeout) execs the program directly. Its stdout goes to an unlinked
+// private file, including the private-key columns of wg dump. Only parsed fields leave rpcd.
+function capture(name, args) {
+	const exe = binary(name), timeout = min(2000, deadline - milliseconds());
+	if (!exe || timeout <= 0) return null;
+	const out = fs.mkstemp(), sink = fs.open('/dev/null', 'we');
+	const savedOut = fs.open('/dev/null', 'we'), savedErr = fs.open('/dev/null', 'we');
+	if (!out || !sink || !savedOut || !savedErr ||
+	    !fs.dup2(1, savedOut) || !fs.dup2(2, savedErr)) die('io');
+	if (!fs.dup2(sink, 2)) die('io');
+	let code;
+	try {
+		if (!fs.dup2(out, 1)) die('io');
+		code = system([exe, ...args], timeout);
+	} catch (e) {
+		fs.dup2(savedOut, 1);
+		fs.dup2(savedErr, 2);
+		die('io');
+	}
+	if (!fs.dup2(savedOut, 1) || !fs.dup2(savedErr, 2)) die('io');
+	savedOut.close(); savedErr.close(); sink.close();
+	if (code == null || code < 0 || !out.seek(0)) { out.close(); return null; }
+	const data = out.read(1024 * 1024 + 1) || '';
+	out.close();
+	return length(data) > 1024 * 1024 ? null : { code, data };
+}
+
+function decode(data) {
+	try { return data ? json(data) : null; } catch (e) { return null; }
+}
+function commandJSON(name, args) {
+	const result = capture(name, args);
+	return result?.code === 0 ? decode(result.data) : null;
+}
+
+function software() {
+	return {
+		mwan3: !!fs.stat('/etc/init.d/mwan3'),
+		wireguard: !!(binary('wg') || fs.stat(sys + '/module/wireguard') ||
+			length(fs.glob('/lib/modules/*/wireguard.ko*'))),
+		tailscale: !!fs.stat('/usr/sbin/tailscaled'),
+		zerotier: !!(fs.stat('/usr/sbin/zerotier-one') || fs.stat('/usr/bin/zerotier-one')),
+		modemmanager: !!fs.stat('/usr/sbin/ModemManager')
+	};
+}
+
+// ucode's fs module does not expose statvfs. Both calls use the packaged
+// nixio bindings in-process, without invoking uname or df.
+let native;
+function posix() {
+	if (!native) native = require('lua').create().eval(
+		'local n = require("nixio"); return { uname = n.uname, statvfs = n.fs.statvfs }');
+	return native;
+}
+
+function modemIDs(installed) {
+	if (!installed) return [];
+	const list = commandJSON('mmcli', ['-L', '-J'])?.['modem-list'];
+	if (type(list) != 'array') return null;
+	const ids = [];
+	for (let entry in list) {
+		const id = match(entry, /^\/org\/freedesktop\/ModemManager1\/Modem\/([0-9]+)$/);
+		if (id) push(ids, id[1]);
+	}
+	return ids;
+}
+
+function probe() {
+	return cached('probe', null, 'v1', () => {
+		const sw = software(), ids = modemIDs(sw.modemmanager);
+		const info = {
+			cpu: cpuInfo(sys, proc), nics: nics(sys), sensors: sensors(sys, true),
+			disks: length(diskNames(sys)), software: sw
+		};
+		put(info, 'arch', posix().uname.call()?.machine);
+		put(info, 'dmi', dmi(sys));
+		if (ids != null) info.modems = length(ids);
+		return info;
+	}, info => exists(info, 'modems'));
+}
+
+function smart(disk, block) {
+	if (!binary('smartctl')) return null;
+	let deviceType;
+	switch (disk.tran) {
+	case 'sata': case 'usb': deviceType = 'sat'; break;
+	case 'nvme': deviceType = 'nvme'; break;
+	default: return null;
+	}
+	const identity = textFile(block + '/diskseq') || fs.realpath(block);
+	return cached('smart-' + disk.name, 600, identity, () => {
+		// Pin the transport: autodetection can spin up a disk before -n is checked.
+		// ATA status 2 also aborts if the bridge cannot determine the power mode.
+		const r = capture('smartctl', ['-d', deviceType, '-n', 'standby,2,2', '-j', '-H', '-A', '/dev/' + disk.name]);
+		if (!r) return null;
+		if (r.code & 3) return {};
+		const data = decode(r.data);
+		if (!data) return null;
+		if (match(data.power_mode?.string || data.power_mode || '', /standby|sleep/i)) return {};
+		const item = {};
+		put(item, 'temp', numberValue(data.temperature?.current ?? data.nvme_smart_health_information_log?.temperature));
+		const passed = data.smart_status?.passed, warnBits = r.code & 0xf0;
+		if (passed === false || (r.code & 8)) item.health = 'fail';
+		else if (warnBits || numberValue(data.nvme_smart_health_information_log?.critical_warning) > 0)
+			item.health = 'warn';
+		else if (passed === true) item.health = 'ok';
+		return item;
+	});
+}
+
+function modemText(value) {
+	if (type(value) != 'string') return null;
+	const s = trim(value);
+	return s && s != '--' ? s : null;
+}
+
+function modem() {
+	const ids = modemIDs(!!fs.stat('/usr/sbin/ModemManager'));
+	if (ids == null) return { error: 'io' };
+	const modems = [];
+	for (let id in ids) {
+		const base = ['-m', id], data = commandJSON('mmcli', [...base, '-J'])?.modem;
+		if (!data) { push(modems, { id }); continue; }
+		const g = data.generic || {}, item = { id };
+		for (let k in ['manufacturer', 'model', 'revision', 'state']) put(item, k, modemText(g[k]));
+		put(item, 'operator', modemText(data['3gpp']?.['operator-name']));
+		put(item, 'quality', numberValue(g['signal-quality']?.value));
+		const tech = g['access-technologies'];
+		if (type(tech) == 'array') item.tech = map(filter(tech, modemText), t => lc(trim(t)));
+		for (let port in g.ports || []) {
+			const net = match(port, /^([^[:space:]]+) \(net\)$/);
+			if (!net) continue;
+			if (!item.port || net[1] == g['primary-port']) item.port = net[1];
+		}
+		const args = [...base, '--signal-get', '-J'];
+		let signal = commandJSON('mmcli', args)?.modem?.signal;
+		const rate = numberValue(signal?.refresh?.rate);
+		if (rate != null && rate == 0) {
+			if (capture('mmcli', [...base, '--signal-setup=10'])?.code === 0)
+				signal = commandJSON('mmcli', args)?.modem?.signal || signal;
+		}
+		// 5G NSA may report NR RSRP and only LTE RSSI. Use the best available
+		// technology per metric. mmcli names LTE/NR SINR "snr".
+		for (let radio in ['5g', 'lte', 'umts', 'gsm', 'evdo', 'cdma1x']) {
+			const sample = signal?.[radio];
+			for (let metric in ['rsrp', 'rsrq', 'sinr', 'rssi'])
+				if (item[metric] == null)
+					put(item, metric, numberValue(sample?.[metric] ?? (metric == 'sinr' ? sample?.snr : null)));
+		}
+		push(modems, item);
+	}
+	return { modems };
+}
+
+function wireguard() {
+	if (!binary('wg')) return [];
+	const r = capture('wg', ['show', 'all', 'dump']);
+	if (r?.code !== 0) return null;
+	const interfaces = {}, names = {};
+	cursor().foreach('network', null, section => {
+		const typeName = section['.type'];
+		if (index(typeName, 'wireguard_') != 0 || !section.public_key || !section.description) return;
+		const iface = substr(typeName, 10);
+		names[iface] ||= {};
+		names[iface][section.public_key] = section.description;
+	});
+	for (let line in split(r.data, '\n')) {
+		const fields = split(line, '\t'), iface = fields[0];
+		if (length(fields) == 5) interfaces[iface] = { iface, peers: [] };
+		if (length(fields) != 9 || !interfaces[iface]) continue;
+		const peer = { name: names[iface]?.[fields[1]] || substr(fields[1], 0, 8) };
+		if (fields[3] != '(none)') put(peer, 'endpoint', fields[3]);
+		put(peer, 'handshake', numberValue(fields[5]));
+		put(peer, 'rx', numberValue(fields[6]));
+		put(peer, 'tx', numberValue(fields[7]));
+		push(interfaces[iface].peers, peer);
+	}
+	return values(interfaces);
+}
+
+function tailscale() {
+	const r = capture('tailscale', ['status', '--json']);
+	const st = decode(r?.data);
+	if (!st?.BackendState) {
+		// The CLI can wait for a daemon that was never started until our deadline.
+		if ((!r || r.code != 0) && !fs.stat('/var/run/tailscale/tailscaled.sock')) return { state: 'Stopped' };
+		return null;
+	}
+	const item = { state: st.BackendState };
+	if (item.state == 'Stopped') return item;
+	put(item, 'ip', st.TailscaleIPs?.[0]);
+	put(item, 'name', st.Self?.HostName);
+	if (exists(st, 'Peer')) {
+		const peers = values(st.Peer || {});
+		item.peers = length(peers);
+		if (!length(filter(peers, p => type(p?.Online) != 'bool')))
+			item.online = length(filter(peers, p => p.Online));
+	}
+	return item;
+}
+
+function zerotier() {
+	const info = commandJSON('zerotier-cli', ['-j', 'info']);
+	const networks = commandJSON('zerotier-cli', ['-j', 'listnetworks']);
+	const result = {};
+	if (type(info?.online) == 'bool') result.online = info.online;
+	if (type(networks) == 'array') result.networks = map(networks, net => {
+		const row = {};
+		put(row, 'id', net.id ?? net.nwid);
+		put(row, 'name', net.name);
+		put(row, 'status', net.status);
+		if (type(net.assignedAddresses) == 'array') row.ips = net.assignedAddresses;
+		return row;
+	});
+	return result;
+}
+
+function vpn() {
+	const sw = software(), result = {};
+	put(result, 'wireguard', wireguard());
+	if (sw.tailscale) put(result, 'tailscale', tailscale()); else result.tailscale = null;
+	result.zerotier = sw.zerotier ? zerotier() : null;
+	return result;
+}
+
+function dispatch() {
+	if (ARGV[0] != 'call' || !exists(methods, ARGV[1])) return { error: 'invalid' };
+	switch (ARGV[1]) {
+	case 'probe': return probe();
+	case 'cpu': return cpu(sys);
+	case 'sensors': return sensors(sys, false);
+	case 'disks': return disks(sys, proc, path => posix().statvfs.call(path), smart);
+	case 'modem': return modem();
+	case 'vpn': return vpn();
+	case 'layout_get': return layoutGet();
+	case 'layout_set': return layoutSet(decode(fs.stdin.read('all')));
+	}
+}
+try { reply(dispatch()); } catch (e) { reply({ error: 'io' }); }

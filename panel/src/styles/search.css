@@ -1,0 +1,289 @@
+/* The settings search (shell/SettingsSearch.jsx): a field-like pill in the page header, the
+   palette it opens, and the light on a setting's row once a hit has brought the page there. */
+
+/* A short pill: the lens and the shortcut. It shares the edit button's height and centring on
+   the clock (ui.css .head-action). */
+.head-search {
+  --radius: var(--r-pill);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px 0 12px;
+  margin-left: auto;
+  margin-top: calc(8px + (28px + 3px + 18px) / 2 - 36px / 2);
+  border: 0;
+  background: none;
+  color: rgb(var(--ink-2));
+  cursor: pointer;
+  transition: --presence .7s var(--ease), scale var(--t-fast) var(--ease);
+}
+.head-search:active { scale: .98; }
+.head-search > svg { flex: none; color: rgb(var(--ink)); }
+/* The shortcut is quiet text after the lens, not a key cap: a chip inside the pill reads as a
+   second button. */
+.head-search__key {
+  font: 500 12.5px/1 var(--font);
+  letter-spacing: .08em;
+  color: rgb(var(--ink-2));
+}
+.head-search ~ .head-action { margin-left: 0; }
+.head-search + .shell__clock { margin-left: var(--plate-x); }
+
+.search kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font: 500 11px/1 var(--font);
+  letter-spacing: .02em;
+  color: rgb(var(--ink-2));
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a));
+}
+
+/* The palette: high on the screen, so the list grows downward as it fills. */
+.search-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: max(64px, 12vh) 16px 16px;
+}
+.search-layer[data-closing] { pointer-events: none; }
+.search {
+  --radius: 26px;
+  width: min(620px, 100%);
+  max-height: min(72svh, 640px);
+  display: flex;
+  flex-direction: column;
+  animation: search-in .36s var(--settle) both;
+}
+.search > :not(.glass__body) { min-height: 0; }
+.search-layer[data-closing] .search { animation: search-out .17s var(--ease) both; }
+.search-layer[data-closing] .search-scrim { animation: search-fade .17s var(--ease) both; }
+@keyframes search-in { from { --presence: 0; translate: 0 -10px; scale: .98; } }
+/* Grown out of the pill and gathered back into it (shell/searchMotion.js) instead: the copy of
+   the glass in flight stands in for the palette's own, which shows once the copy lands. */
+.search-layer[data-morph] .search { animation: none; }
+.search-layer[data-morph][data-closing] .search-scrim { animation-duration: .36s; }
+.search-flier {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+/* Easing to a new height as the results change: nothing scrolls or shows a scroll bar while it
+   does. */
+.search[data-gliding],
+.search[data-gliding] .search__list { overflow: hidden; }
+@keyframes search-out { to { opacity: 0; translate: 0 -6px; scale: .985; } }
+@keyframes search-fade { to { opacity: 0; } }
+
+.search__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid rgb(var(--hairline));
+}
+.search__bar > svg { flex: none; color: rgb(var(--ink-2)); transition: color .3s var(--ease); }
+.search__bar[data-typed] > svg { color: rgb(var(--link)); }
+/* The field, with what is typed drawn over it (components/controls.jsx Mirror) in its own font,
+   so the input's caret lands between the drawn letters. Its hint is drawn too: it drifts off and
+   blurs away as the first letter rises in, and comes back the same way when the field empties. */
+.search__field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+}
+.search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font: 400 17px/1.2 var(--font);
+  letter-spacing: .02em;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: rgb(var(--link));
+}
+.search__field > .field__mirror {
+  inset: 0;
+  font: 400 17px/1.2 var(--font);
+  letter-spacing: .02em;
+}
+.search__hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  font: 400 17px/1.2 var(--font);
+  letter-spacing: .02em;
+  color: rgb(var(--ink-3));
+  pointer-events: none;
+  transition: opacity .26s var(--ease), translate .46s var(--settle), filter .26s var(--ease);
+}
+.search__hint[data-gone] {
+  opacity: 0;
+  translate: 22px 0;
+  filter: blur(3px);
+  transition-duration: .18s, .4s, .18s;
+}
+.search__close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: rgb(var(--link));
+  cursor: pointer;
+}
+
+/* Rows that went fade where they stood (searchMotion.js), under the rows gliding in. */
+.search__body { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.search__body > .search__gone { position: absolute; margin: 0; z-index: 0; pointer-events: none; }
+.search__head {
+  flex: none;
+  padding: 14px 22px 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .24em;
+  color: rgb(var(--ink-3));
+}
+.search__list {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  scroll-padding: 8px;
+}
+.search__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 7px 12px 7px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.search__pill {
+  border-radius: 14px;
+  background: rgb(var(--well) / var(--well-focus-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a)), 0 1px 3px rgb(var(--sh) / .1);
+}
+.search__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgb(var(--well) / var(--well-a));
+  color: rgb(var(--ink-2));
+  transition: color var(--t-fast) var(--ease);
+}
+.search__item[aria-selected="true"] .search__icon { color: rgb(var(--link)); }
+.search__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.search__title,
+.search__path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search__title { font-size: 14.5px; font-weight: 500; color: rgb(var(--ink)); }
+.search__title mark { background: none; color: rgb(var(--link)); font-weight: 650; }
+.search__path { font-size: 12px; letter-spacing: .02em; color: rgb(var(--ink-3)); }
+.search__kind { flex: none; font-size: 11.5px; letter-spacing: .08em; color: rgb(var(--ink-3)); }
+
+.search__empty { padding: 28px 22px 30px; font-size: 13.5px; line-height: 1.6; text-align: center; color: rgb(var(--ink-3)); }
+.search__empty-title { margin-bottom: 4px; font-size: 15px; color: rgb(var(--ink)); overflow-wrap: anywhere; }
+.search__try { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.search__chip {
+  height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a));
+  font: inherit;
+  font-size: 13px;
+  color: rgb(var(--ink));
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease);
+}
+@media (hover: hover) {
+  .search__chip:hover { background: rgb(var(--well) / var(--well-hover-a)); }
+  .search__close:hover { background: rgb(var(--well) / var(--well-a)); }
+}
+
+.search__foot {
+  flex: none;
+  display: flex;
+  gap: 18px;
+  padding: 10px 20px 12px;
+  border-top: 1px solid rgb(var(--hairline));
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: rgb(var(--ink-3));
+}
+.search__foot span { display: inline-flex; align-items: center; gap: 4px; }
+.search__foot kbd { height: 20px; margin-right: 2px; }
+
+/* A setting reached from the search: its row lights up, holds, and lets go. */
+.frow[data-found] { position: relative; }
+.frow[data-found]::before {
+  content: "";
+  position: absolute;
+  inset: 3px -10px;
+  border-radius: 13px;
+  background: rgb(var(--link) / .09);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--link) / .4);
+  pointer-events: none;
+  animation: frow-found 2.6s var(--ease) both;
+}
+.frow[data-found] .frow__label { color: rgb(var(--ink)); }
+@keyframes frow-found {
+  0% { opacity: 0; scale: .985; }
+  10% { opacity: 1; scale: 1; }
+  72% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search, .search-scrim, .frow[data-found]::before { animation-duration: .01s !important; }
+  .search__hint { transition: none; }
+  .frow[data-found]::before { animation: none; opacity: 1; }
+}
+
+@media (max-width: 860px) {
+  .head-search { width: 40px; height: 40px; padding: 0; justify-content: center; margin-top: 0; }
+  .head-search__key { display: none; }
+}
+@media (max-width: 560px) {
+  .search-layer { padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)); }
+  .search { max-height: min(80dvh, 100%); }
+  .search__bar { height: 56px; padding-left: 18px; }
+  .search__kind { display: none; }
+  .search__item { min-height: 56px; }
+}

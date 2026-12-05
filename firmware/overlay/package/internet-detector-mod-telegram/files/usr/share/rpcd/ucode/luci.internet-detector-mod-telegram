@@ -1,0 +1,119 @@
+
+'use strict';
+
+import { popen, stat } from 'fs';
+
+const curlPath            = '/usr/bin/curl';
+const curlExec            = (stat(curlPath)?.perm?.user_exec) ? curlPath : null;
+if (!curlExec) {
+	die('Error! Curl not found!');
+}
+
+function shellquote(value) {
+	return "'" + replace(value, /'/g, "'\\''") + "'";
+}
+
+function httpRequest(args) {
+	const invalid = { retCode: 2, data: '' };
+	if (!match(args.botToken, /^[0-9]+:[A-Za-z0-9_-]+$/) || length(args.botToken) > 256)
+		return invalid;
+	let argv = [curlPath, '--disable', '-s', '-g', '--no-keepalive', '--connect-timeout', '15', '--max-time', '30'];
+	if (args.iface) {
+		if (!match(args.iface, /^[A-Za-z0-9_][A-Za-z0-9_.:-]*$/))
+			return invalid;
+		push(argv, '--interface', args.iface);
+	}
+	if (args.proxyType) {
+		if (index(['http', 'https', 'socks4', 'socks4a', 'socks5', 'socks5h'], args.proxyType) < 0 ||
+		    !args.proxyHost || !match(args.proxyPort || '', /^[0-9]{1,5}$/) ||
+		    int(args.proxyPort) < 1 || int(args.proxyPort) > 65535)
+			return invalid;
+		let host = args.proxyHost;
+		if (index(host, ':') >= 0) {
+			if (substr(host, 0, 1) == '[' && substr(host, -1) == ']')
+				host = substr(host, 1, length(host) - 2);
+			let addr = iptoarr(host);
+			if (length(addr) != 16)
+				return invalid;
+			host = '[' + host + ']';
+		} else if (!match(host, /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/)) {
+			return invalid;
+		}
+		push(argv, '--proxy', sprintf('%s://%s:%s', args.proxyType, host, args.proxyPort));
+		if (args.proxyUser && args.proxyPasswd) {
+			const credentials = args.proxyUser + ':' + args.proxyPasswd;
+			if (match(credentials, /[[:cntrl:]]/))
+				return invalid;
+			push(argv, '--proxy-user', credentials);
+		}
+	}
+	push(argv, '--', 'https://api.telegram.org/bot' + args.botToken + '/getUpdates');
+	// This ucode version accepts a shell string for popen(). Quote every argv element.
+	const fd = popen(join(' ', map(argv, shellquote)), 'r');
+	if (!fd)
+		return { retCode: 1, data: '' };
+	const data = fd.read('all');
+	return { retCode: fd.close(), data };
+}
+
+function parseResponse(str) {
+	let ok      = null;
+	let chatId  = [];
+	let errCode = null;
+	let errDesc = null;
+
+	const data = json(str);
+	ok         = data.ok;
+	if(ok == false) {
+		errCode = data.error_code;
+		errDesc = data.description;
+	} else {
+		let chats = [];
+		if(data.result) {
+			for(let i in data.result) {
+				if(i.message && i.message.chat && i.message.chat.id) {
+					push(chats, i.message.chat.id);
+				}
+			}
+		}
+		if(length(chats) > 0) {
+			chatId = uniq(chats);
+		}
+	}
+	return { ok, chatId, errCode, errDesc };
+}
+
+const methods = {
+	GetTgChatId: {
+		args: {
+			botToken   : 'String',
+			proxyType  : 'String',
+			proxyHost  : 'String',
+			proxyPort  : 'String',
+			proxyUser  : 'String',
+			proxyPasswd: 'String',
+			iface      : 'String',
+		},
+		call: function(request) {
+			const botToken = request.args?.botToken;
+			if(botToken) {
+				const ret = httpRequest(request.args);
+				if(ret.retCode == 0 && length(ret.data) > 0) {
+					try {
+						return parseResponse(ret.data);
+					} catch (error) {
+						return { ok: null, chatId: [], errCode: 1, errDesc: 'Invalid Telegram response' };
+					}
+				} else if(ret.retCode == 2) {
+					return { ok: null, chatId: [], errCode: 2, errDesc: 'Invalid request parameter' };
+				} else {
+					return { ok: null, chatId: [], errCode: ret.retCode, errDesc: 'Network request error' };
+				}
+			} else {
+				return { ok: null, chatId: [], errCode: 1, errDesc: 'Bot token missing' };
+			}
+		},
+	},
+};
+
+return { 'luci.internet-detector-mod-telegram': methods };

@@ -1,0 +1,3 @@
+# Let S10boot consume this one-shot marker. S12 collects the committed board defaults.
+return 0
+

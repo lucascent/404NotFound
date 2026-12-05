@@ -1,0 +1,256 @@
+--- a/src/nft_ext_fullcone.c
++++ b/src/nft_ext_fullcone.c
+@@ -33,15 +33,30 @@
+ 				  struct nf_nat_range *range);
+ #endif
+ 
++/* Only APIs which unregister a particular callback can share conntrack with
++ * other listeners. The single-slot API on recent kernels returns void and
++ * can overwrite or clear another user's callback under its private mutex.
++ * On those kernels mapping lookups already validate live conntrack tuples.
++ */
++#if defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS) || LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0)
++#define FULLCONE_OWNED_NOTIFIER
++#endif
++
++struct fullcone_event_owner;
++#ifdef FULLCONE_OWNED_NOTIFIER
++struct fullcone_event_owner {
++	struct list_head list;
++	struct net *net;
++	unsigned int users;
+ #ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+-struct notifier_block ct_event_notifier;
+-#else
+-struct nf_ct_event_notifier ct_event_notifier;
+-#endif
+-static DEFINE_MUTEX(nf_ct_net_event_lock);
+-int ct_event_notifier_registered = 0;
+-
+-int module_refer_count = 0;
++	struct notifier_block notifier;
++#else
++	struct nf_ct_event_notifier notifier;
++#endif
++};
++static LIST_HEAD(fullcone_event_owners);
++static DEFINE_MUTEX(fullcone_event_lock);
++#endif
+ 
+ static void gc_worker(struct work_struct *work);
+ static struct workqueue_struct *wq __read_mostly = NULL;
+@@ -53,6 +68,9 @@
+ }
+ 
+ struct nft_fullcone {
++#ifdef FULLCONE_OWNED_NOTIFIER
++	struct fullcone_event_owner *events;
++#endif
+ 	u32 flags;
+ 	u8 sreg_proto_min;
+ 	u8 sreg_proto_max;
+@@ -65,13 +83,11 @@
+ };
+ 
+ /* conntrack destroy event callback function */
++#ifdef FULLCONE_OWNED_NOTIFIER
+ #ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+ static int ct_event_cb(struct notifier_block *this, unsigned long events, void *ptr)
+ {
+ 	struct nf_ct_event *item = ptr;
+-#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+-static int ct_event_cb(unsigned int events, const struct nf_ct_event *item)
+-{
+ #else
+ static int ct_event_cb(unsigned int events, struct nf_ct_event *item)
+ {
+@@ -114,10 +130,55 @@
+ 	return 0;
+ }
+ 
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) && !defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS)
+-static int exp_event_cb(unsigned int events, const struct nf_exp_event *item)
+-{
+-	return 0;
++static struct fullcone_event_owner *fullcone_events_get(struct net *net)
++{
++	struct fullcone_event_owner *owner;
++	int ret;
++
++	if (!READ_ONCE(wq))
++		return NULL;
++	mutex_lock(&fullcone_event_lock);
++	list_for_each_entry(owner, &fullcone_event_owners, list) {
++		if (owner->net == net) {
++			owner->users++;
++			goto out;
++		}
++	}
++
++	owner = kzalloc(sizeof(*owner), GFP_KERNEL);
++	if (!owner)
++		goto out;
++	owner->net = net;
++	owner->users = 1;
++#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
++	owner->notifier.notifier_call = ct_event_cb;
++#else
++	owner->notifier.fcn = ct_event_cb;
++#endif
++	ret = nf_conntrack_register_notifier(net, &owner->notifier);
++	if (ret) {
++		kfree(owner);
++		owner = NULL;
++		goto out;
++	}
++	list_add(&owner->list, &fullcone_event_owners);
++out:
++	mutex_unlock(&fullcone_event_lock);
++	return owner;
++}
++
++static void fullcone_events_put(struct fullcone_event_owner *owner)
++{
++	if (!owner)
++		return;
++	mutex_lock(&fullcone_event_lock);
++	if (--owner->users == 0) {
++		nf_conntrack_unregister_notifier(owner->net, &owner->notifier);
++		list_del(&owner->list);
++		synchronize_rcu();
++		kfree(owner);
++	}
++	mutex_unlock(&fullcone_event_lock);
+ }
+ #endif
+ 
+@@ -170,7 +231,6 @@
+ static int nft_fullcone_init(const struct nft_ctx *ctx, const struct nft_expr *expr, const struct nlattr *const tb[])
+ {
+ 	int err;
+-	int register_ct_notifier_ret = 0;
+ 	struct nft_fullcone *priv = nft_expr_priv(expr);
+ 	u32 plen = sizeof(((struct nf_nat_range *)NULL)->min_proto.all);
+ 
+@@ -198,43 +258,10 @@
+ 	}
+ 
+ 	err = nf_ct_netns_get(ctx->net, ctx->family);
+-
+-	mutex_lock(&nf_ct_net_event_lock);
+-
+-	module_refer_count++;
+-
+-	pr_debug("nft_fullcone_init(): module_refer_count is now %d\n", module_refer_count);
+-
+-	if (module_refer_count == 1) {
+-#ifdef CONFIG_NF_CONNTRACK_CHAIN_EVENTS
+-		ct_event_notifier.notifier_call = ct_event_cb;
+-#elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0)
+-		ct_event_notifier.ct_event = ct_event_cb;
+-		ct_event_notifier.exp_event = exp_event_cb;
+-#else
+-		ct_event_notifier.fcn = ct_event_cb;
+-#endif
+-
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) && !defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS)
+-		if (!READ_ONCE(ctx->net->ct.nf_conntrack_event_cb)) {
+-			nf_conntrack_register_notifier(ctx->net, &ct_event_notifier);
+-		}
+-#else
+-		register_ct_notifier_ret = nf_conntrack_register_notifier(ctx->net, &ct_event_notifier);
+-#endif
+-
+-		if (register_ct_notifier_ret) {
+-			/* non-zero means failure */
+-			pr_warn("failed to register a conntrack notifier. Disable active GC for mappings.\n");
+-		} else {
+-			ct_event_notifier_registered = 1;
+-			pr_debug("nft_fullcone_init(): ct_event_notifier registered\n");
+-		}
+-
+-	}
+-
+-	mutex_unlock(&nf_ct_net_event_lock);
+-
++#ifdef FULLCONE_OWNED_NOTIFIER
++	if (!err)
++		priv->events = fullcone_events_get(ctx->net);
++#endif
+ 	return err;
+ }
+ 
+@@ -298,34 +325,18 @@
+ 	regs->verdict.code = nf_nat_fullcone_ipv4(pkt->skb, nft_hook(pkt), &range, nft_out(pkt));
+ }
+ 
+-static void nft_fullcone_common_destory(const struct nft_ctx *ctx)
+-{
+-	mutex_lock(&nf_ct_net_event_lock);
+-
+-	module_refer_count--;
+-
+-	pr_debug("nft_fullcone_common_destory(): module_refer_count is now %d\n", module_refer_count);
+-
+-	if (module_refer_count == 0) {
+-		if (ct_event_notifier_registered) {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0) && !defined(CONFIG_NF_CONNTRACK_CHAIN_EVENTS)
+-			nf_conntrack_unregister_notifier(ctx->net);
+-#else
+-			nf_conntrack_unregister_notifier(ctx->net, &ct_event_notifier);
+-#endif
+-			ct_event_notifier_registered = 0;
+-
+-			pr_debug("nft_fullcone_common_destory(): ct_event_notifier unregistered\n");
+-
+-		}
+-	}
+-
+-	mutex_unlock(&nf_ct_net_event_lock);
++static void nft_fullcone_release_events(const struct nft_expr *expr)
++{
++#ifdef FULLCONE_OWNED_NOTIFIER
++	const struct nft_fullcone *priv = nft_expr_priv(expr);
++
++	fullcone_events_put(priv->events);
++#endif
+ }
+ 
+ static void nft_fullcone_ipv4_destroy(const struct nft_ctx *ctx, const struct nft_expr *expr)
+ {
+-	nft_fullcone_common_destory(ctx);
++	nft_fullcone_release_events(expr);
+ 	nf_ct_netns_put(ctx->net, NFPROTO_IPV4);
+ }
+ 
+@@ -365,7 +376,7 @@
+ 
+ static void nft_fullcone_ipv6_destroy(const struct nft_ctx *ctx, const struct nft_expr *expr)
+ {
+-	nft_fullcone_common_destory(ctx);
++	nft_fullcone_release_events(expr);
+ 	nf_ct_netns_put(ctx->net, NFPROTO_IPV6);
+ }
+ 
+@@ -424,7 +435,7 @@
+ 
+ static void nft_fullcone_inet_destroy(const struct nft_ctx *ctx, const struct nft_expr *expr)
+ {
+-	nft_fullcone_common_destory(ctx);
++	nft_fullcone_release_events(expr);
+ 	nf_ct_netns_put(ctx->net, NFPROTO_INET);
+ }
+ 
+@@ -489,10 +500,12 @@
+ 		return ret;
+ 	}
+ 
++#ifdef FULLCONE_OWNED_NOTIFIER
+ 	wq = create_singlethread_workqueue(NF_FULLCONE_WORKQUEUE_NAME);
+ 	if (wq == NULL) {
+ 		pr_err("failed to create workqueue %s\n", NF_FULLCONE_WORKQUEUE_NAME);
+ 	}
++#endif
+ 
+ 	return ret;
+ }

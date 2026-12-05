@@ -1,0 +1,250 @@
+/* Glass. A surface is a stack of layers that each do one physical thing (after
+   HomePage/frost-test.html): a near blur that keeps shapes, a wide scatter that spreads colour,
+   the fog the solver thickens for legibility, a grain that takes off the plastic sheen, and the
+   light the surface catches from the scene.
+
+   Every value comes from the scene engine as a custom property on the surface
+   (scene/scene.js); the ones below are only fallbacks. The surface fades in once the engine has
+   read what is behind it, so it never shows a material made for some other picture. */
+
+@property --presence {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.glass {
+  --presence: 0;
+  --fog: 246 246 248;
+  --milk-easy: .55;
+  --milk-base: .55;
+  --milk-angle: 180deg;
+  --veil: .1;
+  --core: 7px;
+  --wide: 48px;
+  --scatter: .6;
+  --sat: 1.15;
+  --bri: 1;
+  --ink: 22 24 28;
+  --ink-2: 64 68 76;
+  --ink-3: 98 102 112;
+  --hl-x: 30%;
+  --hl-y: -6%;
+  --hl: 255 255 255;
+  --hl-a: .28;
+  --rim-x: 0px;
+  --rim-y: 1px;
+  --rim: 255 255 255;
+  --rim-a: .8;
+  --sh-x: 0px;
+  --sh-y: 24px;
+  --sh-blur: 74px;
+  --sh-spread: -27px;
+  --sh: 28 30 44;
+  --sh-a: .38;
+
+  /* Light glass. Smoked glass overrides these below. */
+  --well: 255 255 255;
+  --well-a: .42;
+  --well-hover-a: .55;
+  --well-focus-a: .68;
+  --well-edge: 255 255 255;
+  --well-edge-a: .65;
+  --well-shade-a: .14;
+  --hairline: var(--ink) / .12;
+  --link: var(--accent-deep);
+  --danger: 110 17 17;
+  --danger-bg: 220 50 50 / .1;
+
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--radius, var(--r-xl));
+  color: rgb(var(--ink));
+  box-shadow:
+    var(--sh-x) var(--sh-y) var(--sh-blur) var(--sh-spread) rgb(var(--sh) / calc(var(--sh-a) * var(--presence))),
+    0 1px 3px rgb(var(--sh) / calc(.12 * var(--presence)));
+  transition: --presence .7s var(--ease);
+}
+.glass[data-ready] { --presence: 1; }
+
+.glass[data-polarity="dark"] {
+  --well: 0 0 0;
+  --well-a: .2;
+  --well-hover-a: .26;
+  --well-focus-a: .3;
+  --well-edge: 255 255 255;
+  --well-edge-a: .08;
+  --well-shade-a: .34;
+  --hairline: 255 255 255 / .12;
+  --link: var(--accent-pale);
+  --danger: 255 180 171;
+  --danger-bg: 255 90 90 / .14;
+  color-scheme: dark;
+}
+
+.glass__body {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.glass__body > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.glass:not(.glass--bare) > :not(.glass__body) {
+  position: relative;
+  z-index: 1;
+  opacity: var(--presence);
+}
+
+/* Near blur, with the colour lift. The scatter layer after it blurs this layer's result, so
+   saturation and brightness are applied once, as the solver assumes. */
+.glass__core {
+  -webkit-backdrop-filter: blur(var(--core)) saturate(var(--sat)) brightness(var(--bri));
+  backdrop-filter: blur(var(--core)) saturate(var(--sat)) brightness(var(--bri));
+  opacity: var(--presence);
+}
+/* Wide scatter: frosted glass gives a sharp core with a broad halo, which one blur cannot. */
+.glass__halo {
+  -webkit-backdrop-filter: blur(var(--wide));
+  backdrop-filter: blur(var(--wide));
+  opacity: calc(var(--scatter) * var(--presence));
+}
+/* Fog: thicker where the picture behind needs it, plus a little more at the top, where light
+   scatters in. */
+.glass__milk {
+  background:
+    linear-gradient(180deg, rgb(var(--fog) / var(--veil)), rgb(var(--fog) / 0) 55%),
+    linear-gradient(var(--milk-angle), rgb(var(--fog) / var(--milk-easy)), rgb(var(--fog) / var(--milk-base)) 50%);
+  opacity: var(--presence);
+}
+.glass__grain {
+  background-image: var(--grain);
+  opacity: calc(var(--grain-a, .05) * var(--presence));
+}
+/* The light it catches: a soft highlight on the side facing the scene's bright part, a rim on
+   the edges facing it, and the glass reading thicker at its edges. */
+.glass__light {
+  background: radial-gradient(120% 90% at var(--hl-x) var(--hl-y), rgb(var(--hl) / var(--hl-a)), transparent 62%);
+  box-shadow:
+    inset var(--rim-x) var(--rim-y) 0 0 rgb(var(--rim) / var(--rim-a)),
+    inset 0 0 0 1px rgb(var(--rim) / calc(var(--rim-a) * .26)),
+    inset 0 0 28px rgb(var(--fog) / .3);
+  opacity: var(--presence);
+}
+/* The edge of a piece of glass that leads a move catches the light while it travels
+   (ui/switchMotion.js): a bright rim and a soft glow just inside it, strongest mid-edge and fading
+   toward the corners. Under the content, inside the glass's own clip; the mask is on this layer
+   alone, never on the glass, so the frost is untouched. */
+.glass__edge {
+  --edge: rgb(var(--rim) / calc(var(--rim-a) * .9 + .1));
+  --edge-glow: rgb(var(--rim) / calc(var(--rim-a) * .45 + .05));
+  opacity: 0;
+  -webkit-mask-image: var(--edge-fade);
+  mask-image: var(--edge-fade);
+}
+.glass__edge:is([data-side="left"], [data-side="right"]) { --edge-fade: linear-gradient(180deg, transparent, #000 24%, #000 76%, transparent); }
+.glass__edge:is([data-side="top"], [data-side="bottom"]) { --edge-fade: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent); }
+.glass__edge[data-side="left"] { box-shadow: inset 1.5px 0 0 var(--edge), inset 30px 0 36px -26px var(--edge-glow); }
+.glass__edge[data-side="right"] { box-shadow: inset -1.5px 0 0 var(--edge), inset -30px 0 36px -26px var(--edge-glow); }
+.glass__edge[data-side="top"] { box-shadow: inset 0 1.5px 0 var(--edge), inset 0 30px 36px -26px var(--edge-glow); }
+.glass__edge[data-side="bottom"] { box-shadow: inset 0 -1.5px 0 var(--edge), inset 0 -30px 36px -26px var(--edge-glow); }
+/* A ripple crossing the glass (a tab switch, ui/switchMotion.js): a faint trough, then the bright
+   crest of the scene's own rim light, then a thin glow behind it. Its centre and radius come from
+   the switch (--ripple-x/y on the card, --ripple-r on the stage). */
+.glass__ripple {
+  background: radial-gradient(circle at var(--ripple-x) var(--ripple-y),
+    transparent calc(var(--ripple-r) - 60px),
+    rgb(var(--sh) / .07) calc(var(--ripple-r) - 22px),
+    rgb(var(--rim) / calc(var(--rim-a) * .75)) calc(var(--ripple-r) - 2px),
+    rgb(var(--rim) / calc(var(--rim-a) * .28)) calc(var(--ripple-r) + 6px),
+    transparent calc(var(--ripple-r) + 28px));
+  opacity: 0;
+}
+
+/* Type straight on the picture, with no glass while the picture there is calm. Where it is too
+   busy for the type, the fog condenses into a plate of glass behind it: exactly as much fog as
+   the solver asks for, with blur and rim growing in as it is needed. */
+.glass--bare {
+  --plate-x: 14px;
+  --plate-y: 8px;
+  --plate-radius: var(--r-pill);
+  --need: min(1, calc(var(--milk-base) * 4));
+  border-radius: 0;
+  box-shadow: none;
+}
+/* It fades in by its plate and its content, never by opacity on itself: while the host is below
+   1 it cuts the plate's backdrop off from the picture, and Chromium does not repaint the plate
+   when the fade ends, so the clock card stayed clear glass until the solver next touched it. */
+.glass--bare > *,
+.glass--bare::before { opacity: var(--presence); }
+.glass--bare::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--plate-y) * -1) calc(var(--plate-x) * -1);
+  z-index: -1;
+  pointer-events: none;
+  border-radius: var(--plate-radius);
+  background: rgb(var(--fog) / var(--milk-base));
+  --plate-filter: blur(calc(20px * var(--need) * var(--t-blur, 1)))
+    saturate(calc((1 + .2 * var(--need)) * var(--t-sat, 1)))
+    brightness(calc(1 + (var(--bri, 1) - 1) * var(--need)));
+  -webkit-backdrop-filter: var(--plate-filter);
+  backdrop-filter: var(--plate-filter);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / calc(.5 * var(--need) * var(--t-hl, 1))),
+    inset 0 0 0 1px rgb(255 255 255 / calc(.14 * var(--need) * var(--t-rim, 1))),
+    0 calc(18px * var(--t-shd, 1)) calc(40px * var(--t-shd, 1)) -26px rgb(var(--sh) / calc(.5 * var(--need) * var(--t-sh, 1)));
+  transition: background-color var(--t-slow) var(--ease);
+}
+
+/* Type straight on the picture, one ink per character (components/Glyphs.jsx, scene/scene.js):
+   the sidebar's grey where the picture under a character is light, white where it is dark. No plate:
+   the picture itself is what the characters are read against. A character that straddles a hard
+   edge, where neither ink would read all over it, also takes a thin outline of the other ink,
+   drawn as eight hairline shadows around its strokes. */
+.glass--bare[data-glyphs]::before { display: none; }
+.bare-char[data-ink] { transition: color .16s var(--ease), text-shadow .16s var(--ease); }
+.bare-char[data-ink="dark"] {
+  --halo: var(--glyph-light, 255 255 255);
+  --halo-a: .92;
+  color: rgb(var(--glyph-dark, 64 68 76));
+}
+/* Where the sidebar grey would not be clear on the light under a character, a darker tone of it,
+   down to near-black (scene.js picks the lightest that reads). */
+.bare-char[data-ink="dark"][data-tone="1"] { color: rgb(var(--glyph-dark-1, 48 51 58)); }
+.bare-char[data-ink="dark"][data-tone="2"] { color: rgb(var(--glyph-dark-2, 32 35 41)); }
+.bare-char[data-ink="dark"][data-tone="3"] { color: rgb(var(--glyph-deep, 13 14 18)); }
+.bare-char[data-ink="light"] {
+  --halo: var(--glyph-deep, 13 14 18);
+  --halo-a: .8;
+  color: rgb(var(--glyph-light, 255 255 255));
+}
+.bare-char[data-halo] {
+  --hw: max(.8px, .03em);
+  --hd: calc(var(--hw) * .71);
+  --hc: rgb(var(--halo) / var(--halo-a));
+  text-shadow:
+    var(--hw) 0 0 var(--hc), calc(var(--hw) * -1) 0 0 var(--hc),
+    0 var(--hw) 0 var(--hc), 0 calc(var(--hw) * -1) 0 var(--hc),
+    var(--hd) var(--hd) 0 var(--hc), calc(var(--hd) * -1) var(--hd) 0 var(--hc),
+    var(--hd) calc(var(--hd) * -1) 0 var(--hc), calc(var(--hd) * -1) calc(var(--hd) * -1) 0 var(--hc);
+}
+/* An icon among the characters (the credit's sun or moon) is outlined the same way. */
+.bare-char[data-halo] svg {
+  filter: drop-shadow(var(--hw) 0 0 var(--hc)) drop-shadow(calc(var(--hw) * -1) 0 0 var(--hc))
+    drop-shadow(0 var(--hw) 0 var(--hc)) drop-shadow(0 calc(var(--hw) * -1) 0 var(--hc));
+}
+/* A clock figure keeps its own width easing (login.css .digit). */
+.digit.bare-char[data-ink] {
+  transition: width .6s var(--ease) var(--d, 0ms), color .16s var(--ease), text-shadow .16s var(--ease);
+}
+
+@media (forced-colors: active) {
+  .glass__body { display: none; }
+  .glass:not(.glass--bare) { border: 1px solid CanvasText; background: Canvas; }
+}

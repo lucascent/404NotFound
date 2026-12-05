@@ -1,0 +1,28 @@
+{
+  "name": "openwrt-panel",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A frosted-glass web panel for OpenWrt, replacing LuCI.",
+  "type": "module",
+  "scripts": {
+    "predev": "npm run wallpaper:maps",
+    "dev": "vite",
+    "prebuild": "npm run wallpaper:maps",
+    "build": "vite build",
+    "preview": "vite preview",
+    "wallpapers": "sh scripts/wallpapers.sh",
+    "wallpaper:maps": "node scripts/wallpaper-maps.mjs",
+    "package": "npm run build && node scripts/stage-package.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.0.3",
+    "sharp": "0.35.6",
+    "vite": "8.1.5"
+  }
+}

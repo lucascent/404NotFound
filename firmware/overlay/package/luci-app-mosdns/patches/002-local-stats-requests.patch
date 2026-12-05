@@ -1,0 +1,56 @@
+--- a/luci-app-mosdns/root/usr/share/rpcd/ucode/luci.mosdns
++++ b/luci-app-mosdns/root/usr/share/rpcd/ucode/luci.mosdns
+@@ -4,6 +4,7 @@
+ 
+ import { popen, stat, readfile, open } from 'fs';
+ import { cursor } from 'uci';
++import { urlencode, ENCODE_FULL } from 'lucihttp';
+ 
+ function to_array(val) {
+ 	let res =[];
+@@ -69,14 +70,19 @@
+ 	}
+ }
+ 
++function api_port() {
++	let config = cursor();
++	let port = config.get('mosdns', 'config', 'listen_port_api') || '9091';
++	return match(port, /^[0-9]+$/) && +port > 0 && +port <= 65535 ? +port : null;
++}
++
+ function call_mosdns_api(endpoint, method) {
+ 	try {
+-		let uci_cursor = cursor();
+-		uci_cursor.load('mosdns');
+-		let port = uci_cursor.get('mosdns', 'config', 'listen_port_api') || '9091';
++		let port = api_port();
++		if (!port) return { error: 'Invalid local API port' };
+ 		let http_method = method ? method : 'GET';
+ 		let post_flag = (http_method === 'POST') ? '--post-data=""' : '';
+-		let cmd = `wget -q -O - ${post_flag} "http://127.0.0.1:${port}/plugins/stats_collector${endpoint}"`;
++		let cmd = `wget -q -T 4 -O - ${post_flag} 'http://127.0.0.1:${port}/plugins/stats_collector${endpoint}'`;
+ 		let res = exec_sys(cmd);
+ 		if (res.code === 0 && res.stdout != "") {
+ 			let json_val = parse_json_safe(res.stdout);
+@@ -211,8 +217,8 @@
+ 		call: function(request) {
+ 			let limit = request?.args?.limit || 50;
+ 			let offset = request?.args?.offset || 0;
+-			let search = request?.args?.search || '';
+-			let filter = request?.args?.filter || 'all';
++			let search = urlencode(request?.args?.search || '', ENCODE_FULL) || '';
++			let filter = urlencode(request?.args?.filter || 'all', ENCODE_FULL);
+ 			return call_mosdns_api(`/api/v1/logs?limit=${limit}&offset=${offset}&search=${search}&filter=${filter}`, 'GET');
+ 		}
+ 	},
+@@ -226,9 +232,7 @@
+ 	flush_cache: {
+ 		call: function() {
+ 			try {
+-				let uci_cursor = cursor();
+-				uci_cursor.load('mosdns');
+-				let port = uci_cursor.get('mosdns', 'config', 'listen_port_api') || '9091';
++				let port = api_port();
+ 				if (!port) return { error: "API listen port not configured." };
+ 
+ 				let res = exec_sys(`wget -q -O - "http://127.0.0.1:${port}/plugins/lazy_cache/flush"`);

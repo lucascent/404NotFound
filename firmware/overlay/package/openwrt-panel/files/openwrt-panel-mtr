@@ -1,0 +1,56 @@
+#!/usr/bin/ucode
+'use strict';
+
+import * as fs from 'fs';
+
+const job = '/usr/libexec/openwrt-panel-job';
+const jobID = 'ro-mtr';
+const mtr = '/usr/sbin/mtr';
+const action = ARGV[0];
+
+function available() {
+	if (!fs.access(mtr, 'x') || !fs.access('/usr/sbin/mtr-packet', 'x')) return false;
+	// Both official variants have the same executable paths. Only mtr-json advertises --json.
+	const pipe = fs.popen('/usr/sbin/mtr --help 2>&1', 'r');
+	if (!pipe) return false;
+	const help = pipe.read('all');
+	return pipe.close() == 0 && index(help, '--json') >= 0;
+}
+
+if (action == 'mtr-status' || action == 'mtr-stop') {
+	if (length(ARGV) != 1) exit(2);
+	if (action == 'mtr-stop') exit(system([job, 'stop', jobID]));
+	if (!available()) { print('missing\n'); exit(0); }
+	// A 64-hop JSON report with reverse DNS can exceed the normal 32 kB log tail.
+	exit(system([job, 'status', jobID, '65536']));
+}
+if (action != 'mtr-start' || length(ARGV) != 8) exit(2);
+
+const family = ARGV[1], protocol = ARGV[2], cycles = ARGV[3], hops = ARGV[4];
+const port = ARGV[5], resolve = ARGV[6], target = ARGV[7];
+function numberInRange(value, low, high) {
+	return match(value, /^(0|[1-9][0-9]{0,4})$/) && int(value) >= low && int(value) <= high;
+}
+function validTarget() {
+	if (!length(target) || length(target) > 253) return false;
+	const parts = split(target, '%'), bytes = iptoarr(parts[0]);
+	if (length(parts) > 1 && (length(parts) != 2 || length(bytes) != 16 ||
+		!match(parts[1], /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,14}$/))) return false;
+	if (bytes) return length(bytes) == (family == '4' ? 4 : 16);
+	if (match(target, /^[0-9.]+$/)) return false;
+	const name = substr(target, -1) == '.' ? substr(target, 0, -1) : target;
+	for (let label in split(name, '.'))
+		if (!match(label, /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/)) return false;
+	return true;
+}
+if (!(family in ['4', '6']) || !(protocol in ['icmp', 'tcp', 'udp']) || !(resolve in ['0', '1']) ||
+	!numberInRange(cycles, 1, 30) || !numberInRange(hops, 1, 64) ||
+	!numberInRange(port, 0, 65535) || (protocol == 'icmp' && port != '0') || !validTarget()) {
+	warn('Invalid MTR parameters\n'); exit(2);
+}
+if (!available()) { warn('mtr-json unavailable\n'); exit(1); }
+const args = [mtr, '-' + family, '--json', '--report-cycles', cycles, '--max-ttl', hops,
+	'--gracetime', '2', resolve == '1' ? '--show-ips' : '--no-dns'];
+if (protocol != 'icmp') push(args, '--' + protocol);
+if (port != '0') push(args, '--port', port);
+exit(system([job, 'start', jobID, ...args, '--', target]));

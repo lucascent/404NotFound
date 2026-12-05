@@ -1,0 +1,14 @@
+/etc/openwrt-panel/docker-managed/
+/etc/openwrt-panel/service-migration-pending
+# Data the preloaded plugins create after installation. APK records only the
+# files that exist at build time, so these would otherwise be dropped.
+/etc/openclash/config/
+/etc/openclash/custom/
+/etc/adguardhome/
+/etc/homeproxy/certs/
+/etc/homeproxy/ruleset/
+/etc/homeproxy/resources/direct_list.txt
+/etc/homeproxy/resources/proxy_list.txt
+/etc/mosdns/config_custom.yaml
+/etc/mosdns/rule/
+/etc/nftables.d/

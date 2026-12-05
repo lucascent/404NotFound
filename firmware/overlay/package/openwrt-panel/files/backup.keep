@@ -1,0 +1,13 @@
+/etc/openwrt-panel/wifi/
+/etc/openwrt-panel/overview.json
+/etc/openwrt-panel/prefs.json
+/etc/openwrt-panel/frpc.json
+/etc/openwrt-panel/frps.json
+/etc/openwrt-panel/frpc.previous
+/etc/openwrt-panel/frps.previous
+/etc/openwrt-panel/ddns/
+/etc/modules.conf
+/etc/cloudflared/
+/etc/ksmbd/ksmbd.conf.template
+/etc/panel/history/
+/etc/panel/services/

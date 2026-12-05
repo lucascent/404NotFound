@@ -1,0 +1,40 @@
+--- a/custom/luci-app-turboacc/root/etc/uci-defaults/turboacc
++++ b/custom/luci-app-turboacc/root/etc/uci-defaults/turboacc
+@@ -3,18 +3,19 @@
+ # Full cone NAT, flow offloading and the TCP CCA are kept in the firewall config like in lede,
+ # the turboacc config only holds the Shortcut-FE options
+ 
++firewall_migrated=0
+ if [ "$(uci -q get "turboacc.global.set")" = "1" ]; then
+ 	# Older versions copied their settings to the firewall config on start, except the TCP CCA and MediaTek HNAT
+ 	tcpcca="$(uci -q get "turboacc.config.tcpcca")"
+ 	if [ -n "$tcpcca" ] && [ -z "$(uci -q get "firewall.@defaults[0].tcpcca")" ]; then
+-		uci -q set "firewall.@defaults[0].tcpcca"="$tcpcca"
++		uci -q set "firewall.@defaults[0].tcpcca"="$tcpcca" && firewall_migrated=1
+ 	fi
+ 
+ 	case "$(uci -q get "turboacc.config.fastpath")" in
+ 	"disabled"|"fast_classifier"|"shortcut_fe_cm")
+ 		;;
+ 	"mediatek_hnat")
+-		uci -q set "firewall.@defaults[0].flow_offloading"="3"
++		uci -q set "firewall.@defaults[0].flow_offloading"="3" && firewall_migrated=1
+ 		uci -q set "turboacc.config.fastpath"="disabled"
+ 		;;
+ 	*)
+@@ -34,13 +35,13 @@
+ fi
+ 
+ uci -q commit "turboacc"
+-uci -q commit "firewall"
++[ "$firewall_migrated" -eq 0 ] || uci -q commit firewall
+ 
+ /etc/init.d/turboacc enable >/dev/null 2>&1
+ /etc/init.d/turboacc start >/dev/null 2>&1
+ 
+ # Installed on a running system, load the new firewall settings now
+-if ubus call service list '{ "name": "firewall" }' 2>/dev/null | grep -q '"firewall"'; then
++if [ "$firewall_migrated" -eq 1 ] && ubus call service list '{ "name": "firewall" }' 2>/dev/null | grep -q '"firewall"'; then
+ 	/etc/init.d/firewall reload >/dev/null 2>&1
+ fi
+ 

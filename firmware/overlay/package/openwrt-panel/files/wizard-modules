@@ -1,0 +1,9 @@
+wireguard wireguard
+openvpn_tun ovpn tun
+gre_sit ip_gre ip6_gre sit
+vlan ipvlan macvlan
+qos sch_cake sch_htb sch_hfsc sch_tbf sch_ingress cls_u32 cls_fw cls_flower cls_basic cls_matchall cls_flow cls_route act_mirred act_skbedit act_gact
+alg nf_nat_sip nf_conntrack_sip nf_nat_h323 nf_conntrack_h323 nf_nat_pptp nf_conntrack_pptp nf_nat_ftp nf_conntrack_ftp nf_nat_amanda nf_conntrack_amanda nf_nat_irc nf_conntrack_irc nf_nat_tftp nf_conntrack_tftp nf_nat_snmp_basic nf_conntrack_snmp nf_nat_rtsp nf_conntrack_rtsp
+crypto cryptodev algif_hash algif_skcipher algif_aead algif_rng crypto_user
+usb usbcore usb-common usb-storage usbnet usbserial
+ppp pppoe pptp ppp_generic pppox ppp_async ppp_mppe

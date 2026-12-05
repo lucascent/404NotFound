@@ -1,0 +1,28 @@
+#!/bin/sh
+# A single short-lived collector serves concurrent downloads and closes abandoned handles.
+set -eu
+if [ "${1:-}" = transaction ]; then
+	(sleep 93; /usr/libexec/rpcd/panel.history reconcile) </dev/null >/dev/null 2>&1 &
+	exit 0
+fi
+dir=/tmp/openwrt-panel-history-export
+pending() {
+	for item in "$dir"/*.tar.gz "$dir"/*.owner "$dir"/*.work; do
+		[ ! -e "$item" ] || return 0
+	done
+	return 1
+}
+exec 9>/var/lock/openwrt-panel-history-exports.lock
+flock -xn 9 || exit 0
+(
+	while :; do
+		sleep 30
+		/usr/libexec/rpcd/panel.history sweep
+		pending && continue
+		# A request can publish a new archive between the last glob and releasing the lock.
+		flock -u 9
+		if pending; then /usr/libexec/openwrt-panel-history-expire; fi
+		exit 0
+	done
+) </dev/null >/dev/null 2>&1 &
+

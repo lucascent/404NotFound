@@ -1,0 +1,39 @@
+#!/bin/sh
+# Keep this device's history when an ordinary sysupgrade backup contains another copy.
+set -eu
+umask 077
+[ "$#" -eq 1 ] || exit 2
+archive=$1
+case "$archive" in /tmp/openwrt-panel-*.tar.gz) ;; *) exit 2 ;; esac
+id=${archive#/tmp/openwrt-panel-}
+id=${id%.tar.gz}
+[ "${#id}" -eq 32 ] || exit 2
+case "$id" in *[!a-f0-9]*) exit 2 ;; esac
+[ -f "$archive" ] && [ ! -L "$archive" ] || exit 2
+
+work=$(mktemp -d /tmp/panel-backup.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+tar -tzf "$archive" > "$work/members"
+awk '
+{
+  p=$0
+  if (p ~ /^\// || p ~ /(^|\/)\.\.(\/|$)/ || p ~ /[[:cntrl:]]/) exit 2
+  while (sub(/^\.\//,"",p)) {}
+  gsub(/\/+/,"/",p)
+  while (gsub(/\/\.\//,"/",p)) {}
+  sub(/\/$/,"",p)
+  if (p == "" || p == ".") next
+  if (p ~ /^etc\/panel\/history(\/|$)/) next
+  print p
+}' "$work/members" > "$work/keep"
+mkdir "$work/tree"
+# BusyBox tar handles archived links and metadata. Rebuild from the retained member names so
+# platform-specific sysupgrade restore hooks still receive a normal configuration archive.
+printf '%s\n' 'etc/panel/history' './etc/panel/history' '*/etc/panel/history' > "$work/exclude"
+tar -xzf "$archive" -C "$work/tree" -X "$work/exclude"
+[ ! -L "$work/tree/etc" ] && [ ! -L "$work/tree/etc/panel" ] || exit 2
+if [ -d "$work/tree/etc/panel" ]; then rm -rf "$work/tree/etc/panel/history"; fi
+if [ ! -s "$work/keep" ]; then exit 0; fi
+tar -czf "$work/config.tar.gz" -C "$work/tree" -T "$work/keep"
+/sbin/sysupgrade --restore-backup "$work/config.tar.gz"

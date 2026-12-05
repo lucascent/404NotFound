@@ -1,0 +1,11 @@
+--- a/luci-app-mosdns/root/etc/mosdns/config_custom.yaml
++++ b/luci-app-mosdns/root/etc/mosdns/config_custom.yaml
+@@ -4,7 +4,7 @@
+ 
+ # API 入口设置
+ api:
+-  http: "0.0.0.0:9091"
++  http: "127.0.0.1:9091"
+ 
+ include: []
+ 

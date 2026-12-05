@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+unit=$1; action=$2; shift 2
+case "$unit:$action" in
+ ddns:log)
+   [ "$#" = 1 ] || exit 2
+   case "$1" in ''|*[!A-Za-z0-9_]*) exit 2;; esac
+   [ "$(uci -q get "ddns.$1")" = service ] || exit 2
+   directory=$(uci -q get ddns.global.ddns_logdir || echo /var/log/ddns)
+   path=$directory/$1.log
+   [ -f "$path" ] || { echo '尚无此记录的日志。'; exit 0; }
+   tail -n 150 "$path";;
+ banip:events) [ "$#" = 0 ] || exit 2; logread -e 'banIP' | tail -n 150;;
+ banip:firewall) [ "$#" = 0 ] || exit 2; logread -e 'banIP-' | tail -n 150;;
+ netifyd:events) [ "$#" = 0 ] || exit 2; logread -e 'netifyd' | tail -n 150;;
+ suricata:events)
+   [ "$#" = 0 ] || exit 2
+   for path in /var/log/suricata/eve.json /var/log/suricata/fast.log; do
+     if [ -f "$path" ]; then tail -n 80 "$path"; exit; fi
+   done
+   echo '当前日志目录尚无告警。';;
+ internet-detector:modules)
+   [ "$#" = 0 ] || exit 2
+   for path in /usr/lib/lua/internet-detector/modules/mod_*.lua; do [ ! -f "$path" ] || basename "$path" .lua; done;;
+ *) exit 2;;
+esac

@@ -1,0 +1,4 @@
+data-directory: /etc/suricata
+cache-directory: /tmp/suricata-update-cache
+dist-rule-directory: /usr/share/suricata/rules
+output: /etc/suricata/rules

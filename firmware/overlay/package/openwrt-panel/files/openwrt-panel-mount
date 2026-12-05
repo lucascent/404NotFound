@@ -1,0 +1,12 @@
+#!/bin/sh
+# Confirm the exact mount point is backed by a block device, including when RPC is used directly.
+set -eu
+[ "$#" = 1 ] || exit 2
+case "$1" in /|/rom|/overlay|/tmp|/boot|/dev|/sys|/proc|/run) exit 2 ;; /*) ;; *) exit 2 ;; esac
+while read -r dev path rest; do
+  case "$dev" in /dev/*) ;; *) continue ;; esac
+  mountpoint=$(printf '%b' "$path")
+  [ "$mountpoint" = "$1" ] || continue
+  exec /bin/umount "$mountpoint"
+done < /proc/mounts
+exit 1

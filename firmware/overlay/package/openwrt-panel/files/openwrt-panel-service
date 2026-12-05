@@ -1,0 +1,84 @@
+#!/bin/sh
+# Only expose the fixed commands used by the Services pages.
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin
+export PATH
+case "${1:-}" in
+  console-address)
+    [ "$#" = 2 ] || exit 2
+    case "$2" in
+      lucky)
+        if [ -x /usr/libexec/lucky-call ]; then
+          conf=$(/usr/libexec/lucky-call base 2>/dev/null || :)
+          port=$(printf '%s' "$conf" | jsonfilter -e '@.BaseConfigure.AdminWebListenPort' 2>/dev/null || :)
+          path=$(printf '%s' "$conf" | jsonfilter -e '@.BaseConfigure.SafeURL' 2>/dev/null || :)
+        fi
+        printf '%s\nhttp\n%s\n' "${port:-16601}" "${path:-/}";;
+      adguardhome)
+        config=$(uci -q get adguardhome.config.config_file || echo /etc/adguardhome/adguardhome.yaml)
+        if [ -r "$config" ]; then
+          # Only the management endpoint is returned, even for a file containing users or upstream credentials.
+          awk '/^[^[:space:]#]/{section=$0} section~/^http:/ && /^  address:/{addr=$2} section~/^tls:/ && /^  port_https:/{tls=$2} section~/^tls:/ && /^  force_https:/{force=$2} END {gsub(/[^0-9]*$/,"",addr); sub(/^.*:/,"",addr); if(force=="true" && tls+0>0) print tls "\nhttps";else print (addr+0>0?addr:3000) "\nhttp";print "/"}' "$config"
+        else printf '3000\nhttp\n/\n'; fi;;
+      frpc|frps)
+        portkey=admin_port; default=7400
+        [ "$2" = frpc ] || { portkey=dashboard_port; default=7500; }
+        if [ -f "/etc/openwrt-panel/$2.previous" ]; then port=$(jsonfilter -i "/etc/openwrt-panel/$2.json" -e '@.webServer.port' 2>/dev/null || :)
+        else port=$(uci -q get "$2.common.$portkey" || :); fi
+        printf '%s\nhttp\n/\n' "${port:-$default}";;
+      *) exit 2;;
+    esac;;
+  sqm-active)
+    [ "$#" = 1 ] || exit 2
+    exec /usr/libexec/openwrt-panel-network queues;;
+  choices)
+    [ "$#" = 2 ] || exit 2
+    case "$2" in
+      sqm-devices) for f in /sys/class/net/*; do [ ! -e "$f" ] || basename "$f"; done;;
+      sqm-scripts) for f in /usr/lib/sqm/*.qos; do [ ! -f "$f" ] || basename "$f"; done;;
+      sqm-qdiscs) for f in /var/run/sqm/available_qdiscs/*; do [ ! -f "$f" ] || basename "$f"; done;;
+      mwan-track) echo ping
+        for tool in httping arping; do if command -v "$tool" >/dev/null; then echo "$tool"; fi; done
+        if command -v nping >/dev/null; then printf '%s\n' nping-tcp nping-udp nping-icmp nping-arp; fi;;
+      ddns-scripts) for f in /usr/share/ddns/default/*.json /usr/share/ddns/custom/*.json; do [ ! -f "$f" ] || basename "$f" .json; done;;
+      banip) cat /etc/banip/banip.feeds;;
+      countries) cat /etc/banip/banip.countries;;
+      *) exit 2;;
+    esac;;
+  source-tools)
+    [ "$#" = 1 ] || exit 2
+    for tool in p0f suricata; do
+      if command -v "$tool" >/dev/null 2>&1; then echo "$tool"; fi
+    done ;;
+  p0f-interfaces) [ "$#" = 1 ] || exit 2; exec p0f -L ;;
+  suricata-info) [ "$#" = 1 ] || exit 2; exec suricata --build-info ;;
+  wireguard) [ "$#" = 1 ] || exit 2
+    wg show interfaces
+    exec wg show all latest-handshakes ;;
+  tailscale) [ "$#" = 1 ] || exit 2; exec tailscale status ;;
+  flent-tests) [ "$#" = 1 ] || exit 2; exec flent --list-tests ;;
+  iperf3|flent-ping)
+    case "$1:$#" in iperf3:3|flent-ping:2) ;; *) exit 2 ;; esac
+    case "$2" in ''|-*|*[!A-Za-z0-9:._-]*) exit 2 ;; esac
+    [ "${#2}" -le 253 ] || exit 2
+    if [ "$1" = flent-ping ]; then
+      tempdir=$(mktemp -d /tmp/openwrt-panel-flent.XXXXXX)
+      trap 'rm -rf "$tempdir"' EXIT
+      trap 'exit 1' HUP INT TERM
+      # Flent can return zero after a runtime error. A completed test has a text summary.
+      if ! flent ping -H "$2" -l 5 -f summary -D "$tempdir" > "$tempdir/result" 2> "$tempdir/log" || [ ! -s "$tempdir/result" ]; then
+        cat "$tempdir/log" >&2
+        exit 1
+      fi
+      cat "$tempdir/result"
+      exit 0
+    fi
+    case "$3" in ''|*[!0-9]*) exit 2 ;; esac
+    [ "${#3}" -le 5 ] && [ "$3" -ge 1 ] && [ "$3" -le 65535 ] || exit 2
+    exec iperf3 -c "$2" -p "$3" -t 5 --connect-timeout 3000 ;;
+  wakeonlan)
+    [ "$#" = 2 ] && [ "${#2}" = 17 ] || exit 2
+    printf '%s\n' "$2" | grep -Eq '^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$' || exit 2
+    exec wakeonlan "$2" ;;
+  *) exit 2 ;;
+esac

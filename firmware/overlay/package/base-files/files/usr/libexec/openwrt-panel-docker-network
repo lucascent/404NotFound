@@ -1,0 +1,144 @@
+#!/bin/sh
+# Docker's upstream init service adds network/docker0/firewall entries. Track
+# which exact UCI sections we created so stopping it never deletes another
+# service's network or administrator edits.
+set -eu
+umask 077
+dir=/etc/openwrt-panel/docker-managed
+runtime=/var/run/openwrt-panel-docker
+work=$(mktemp -d /tmp/panel-docker-net.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+cfg() { uci -q -t "$work" "$@"; }
+digest() {
+	local value
+	value=$(cfg show "$1") || return 1
+	printf '%s' "$value" | sha256sum | cut -d' ' -f1
+}
+own() {
+	mkdir -p "$dir"
+	digest "$1" > "$dir/$1.new" && mv "$dir/$1.new" "$dir/$1"
+}
+configured_by_admin() {
+	local key="$1" file
+	for file in /etc/sysctl.d/*.conf /etc/sysctl.conf; do
+		[ -f "$file" ] || continue
+		[ "$file" = /etc/sysctl.conf ] || [ "$file" \> /etc/sysctl.d/12-br-netfilter-ip.conf ] || continue
+		if awk -v k="$key" -F= '{ gsub(/^[ \t]+|[ \t]+$/, "", $1); if ($1 == k) found=1 } END {exit !found}' "$file"; then return 0; fi
+	done
+	return 1
+}
+bridge_settings() {
+	local op="$1" name key file previous
+	for name in bridge-nf-call-iptables bridge-nf-call-ip6tables; do
+		key=net.bridge.$name
+		file=/proc/sys/net/bridge/$name
+		[ -f "$file" ] || continue
+		if configured_by_admin "$key"; then continue; fi
+		if [ "$op" = activate ]; then
+			[ -f "$runtime/$name" ] || {
+				mkdir -p "$runtime"; cat "$file" > "$runtime/$name"
+			}
+			[ "$(cat "$file")" = 1 ] || printf '1\n' > "$file"
+		elif [ -f "$runtime/$name" ]; then
+			previous=$(cat "$runtime/$name")
+			case "$previous" in 0|1)
+				[ "$(cat "$file")" != 1 ] || printf '%s\n' "$previous" > "$file";;
+			esac
+		fi
+	done
+}
+configure_network() {
+	local op="$1" row existing found=0 config_file bridge
+	config_file=$(cfg get dockerd.globals.alt_config_file || :)
+	if [ -n "$config_file" ] && [ -r "$config_file" ]; then
+		bridge=$(jsonfilter -i "$config_file" -e '@.bridge' 2>/dev/null || :)
+		[ -z "$bridge" ] || [ "$bridge" = docker0 ] || return 0
+	fi
+	# Validate existing names before making the first persistent change.
+	if existing=$(cfg get network.docker); then
+		[ "$existing" = interface ] && [ "$(cfg get network.docker.device || :)" = docker0 ] ||
+			{ echo 'network.docker is used by another interface' >&2; return 1; }
+	fi
+	if existing=$(cfg get firewall.docker); then
+		[ "$existing" = zone ] && [ "$(cfg get firewall.docker.name || :)" = docker ] ||
+			{ echo 'firewall.docker is used by another zone' >&2; return 1; }
+		case " $(cfg get firewall.docker.network || :) " in *' docker '*) ;; *)
+			echo 'Existing Docker firewall zone does not include its interface' >&2; return 1;; esac
+	fi
+	for row in $(cfg show network | sed -n 's/^\(network\.[^.=]*\)=device$/\1/p'); do
+		[ "$(cfg get "$row.name" || :)" = docker0 ] || continue
+		[ "$(cfg get "$row.type" || :)" = bridge ] || { echo 'docker0 is used by a non-bridge device' >&2; return 1; }
+		found=1
+	done
+	if [ "$found" = 0 ] && cfg get network.panel_docker_bridge >/dev/null; then
+		echo 'network.panel_docker_bridge is already in use' >&2; return 1
+	fi
+	if [ "$op" = activate ] && [ ! -e /sys/class/net/docker0 ] &&
+	   { ! cfg get network.docker >/dev/null || [ -f "$dir/network.docker" ]; } &&
+	   { [ "$found" = 0 ] || [ -f "$dir/network.panel_docker_bridge" ]; }; then
+		mkdir -p "$runtime"
+		: > "$runtime/expect-bridge"
+	fi
+	if ! cfg get network.docker >/dev/null; then
+		cfg set network.docker=interface
+		cfg set network.docker.device=docker0
+		cfg set network.docker.proto=none
+		cfg set network.docker.auto=0
+		own network.docker
+	fi
+	if [ "$found" = 0 ] && [ ! -d /sys/class/net/docker0 ]; then
+		cfg set network.panel_docker_bridge=device
+		cfg set network.panel_docker_bridge.type=bridge
+		cfg set network.panel_docker_bridge.name=docker0
+		own network.panel_docker_bridge
+	fi
+	if ! cfg get firewall.docker >/dev/null; then
+		cfg set firewall.docker=zone
+		cfg set firewall.docker.name=docker
+		cfg set firewall.docker.input=ACCEPT
+		cfg set firewall.docker.output=ACCEPT
+		cfg set firewall.docker.forward=ACCEPT
+		cfg add_list firewall.docker.network=docker
+		own firewall.docker
+	fi
+}
+release_network() {
+	local section value
+	for section in firewall.docker network.docker network.panel_docker_bridge; do
+		[ -f "$dir/$section" ] || continue
+		value=$(digest "$section" || :)
+		if [ -n "$value" ] && [ "$value" = "$(cat "$dir/$section")" ]; then cfg delete "$section"; fi
+	done
+}
+release_kernel_bridge() {
+	local index ports
+	[ -f "$runtime/bridge-ifindex" ] && [ -d /sys/class/net/docker0/bridge ] || return 0
+	read -r index < /sys/class/net/docker0/ifindex || return 0
+	[ "$index" = "$(cat "$runtime/bridge-ifindex")" ] || return 0
+	# Preserve an administrator's retained references and live container ports.
+	if cfg show network | grep -Eq "\\.(name|device|ifname|ports)=.*'docker0'"; then return 0; fi
+	for ports in /sys/class/net/docker0/brif/*; do [ ! -e "$ports" ] || return 0; done
+	ip link delete dev docker0 type bridge || [ ! -e /sys/class/net/docker0 ]
+}
+commit_changes() {
+	local changed=0 package
+	for package in network firewall; do
+		[ -n "$(cfg changes "$package")" ] || continue
+		cfg commit "$package"
+		changed=1
+	done
+	[ "$changed" = 0 ] || [ "${1:-}" = coldboot ] || /sbin/reload_config
+}
+case "${1:-}" in
+	activate|network)
+		configure_network "$1"; commit_changes
+		[ "$1" != activate ] || bridge_settings activate;;
+	deactivate|coldboot)
+		release_network; commit_changes "$1"; bridge_settings deactivate
+		release_kernel_bridge
+		rm -f "$dir/firewall.docker" "$dir/network.docker" "$dir/network.panel_docker_bridge"
+		rm -f "$runtime/bridge-nf-call-iptables" "$runtime/bridge-nf-call-ip6tables"
+		rm -f "$runtime/expect-bridge" "$runtime/bridge-ifindex"
+		rmdir "$dir" "$runtime" 2>/dev/null || :;;
+	*) exit 2;;
+esac

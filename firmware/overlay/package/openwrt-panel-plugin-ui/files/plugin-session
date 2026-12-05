@@ -1,0 +1,25 @@
+#!/usr/bin/ucode
+'use strict';
+import { stdin, open } from 'fs';
+import { connect } from 'ubus';
+import { permitted, reject, sameOrigin } from 'panelplugin';
+const env = getenv();
+if (env.REQUEST_METHOD != 'POST' || env.CONTENT_TYPE != 'application/vnd.openwrt-panel.session' || !env.HTTP_ORIGIN || !sameOrigin(env) || +env.CONTENT_LENGTH != 32)
+  reject('403 Forbidden');
+const sid = stdin.read(32);
+if (!permitted(sid)) reject('403 Forbidden');
+const bus = connect();
+const session = bus.call('session','get',{ubus_rpc_session:sid});
+if (!session?.values?.username) reject('403 Forbidden');
+if (!session.values.token) {
+  const random = open('/dev/urandom','r');
+  const token = hexenc(random.read(24));
+  random.close();
+  if (length(token)!=48) reject('503 Service Unavailable');
+  bus.call('session','set',{ubus_rpc_session:sid,values:{token}});
+  if (!bus.call('session','get',{ubus_rpc_session:sid})?.values?.token) reject('503 Service Unavailable');
+}
+const scope = '; Path=/cgi-bin/luci; HttpOnly; SameSite=Strict' + (env.HTTPS == 'on' ? '; Secure' : '');
+const language = env.QUERY_STRING == 'lang=zh-CN' ? 'zh-CN' : env.QUERY_STRING == 'lang=en' ? 'en' : '';
+print('Status: 200 OK\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nSet-Cookie: panel_plugin=',sid, scope,
+      '\r\nSet-Cookie: panel_plugin_lang=',language,scope,'\r\n\r\nOK');

@@ -1,0 +1,18 @@
+#!/bin/sh /etc/rc.common
+# S10boot has completed its final uci commit. S95done has not removed upgrade markers.
+START=12
+
+start() {
+	/usr/libexec/rpcd/panel.history boot legacy >/dev/null
+}
+
+boot() {
+	if [ -f /tmp/.panel-history-firstboot ] && [ ! -f /etc/uci-defaults/zz-panel-history ] &&
+	   [ ! -f /sysupgrade.tgz ] && [ ! -f /tmp/sysupgrade.tar ]; then
+		/usr/libexec/rpcd/panel.history boot firstboot >/dev/null
+	else
+		start
+	fi
+	rm -f /tmp/.panel-history-firstboot
+}
+

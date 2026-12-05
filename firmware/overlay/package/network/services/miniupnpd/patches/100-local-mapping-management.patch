@@ -1,0 +1,70 @@
+Expose live mappings on local ubus and match the complete port in the lease file.
+
+--- a/miniupnpd.c
++++ b/miniupnpd.c
+@@ -80,6 +80,11 @@
+ #include "options.h"
+ #include "minissdp.h"
+ #include "upnpredirect.h"
++#ifdef PANEL_UBUS
++void panel_bus_prepare(fd_set *, int *, struct timeval *);
++void panel_bus_dispatch(fd_set *);
++void panel_bus_close(void);
++#endif
+ #include "upnppinhole.h"
+ #include "upnpstun.h"
+ #include "miniupnpdtypes.h"
+@@ -2987,6 +2992,9 @@
+ 			}
+ 		}
+ 
++#ifdef PANEL_UBUS
++		panel_bus_prepare(&readset, &max_fd, &timeout);
++#endif
+ 		if(select(max_fd+1, &readset, &writeset, 0, &timeout) < 0)
+ 		{
+ 			if(quitting) goto shutdown;
+@@ -3003,6 +3011,9 @@
+ 			syslog(LOG_ERR, "Failed to select open sockets. EXITING");
+ 			return 1;	/* very serious cause of error */
+ 		}
++#ifdef PANEL_UBUS
++		panel_bus_dispatch(&readset);
++#endif
+ 		i = try_sendto(&writeset);
+ 		if(i < 0) {
+ 			syslog(LOG_ERR, "try_sendto failed to send %d packets", -i);
+@@ -3386,6 +3397,9 @@
+ #endif
+ 	free(snotify);
+ 
++#ifdef PANEL_UBUS
++	panel_bus_close();
++#endif
+ 	shutdown_redirect();
+ 
+ #ifndef DISABLE_CONFIG_FILE
+--- a/Makefile.linux_nft
++++ b/Makefile.linux_nft
+@@ -65,7 +65,9 @@
+ include $(SRCDIR)/objects.mk
+ 
+ # sources in the netfilter_nft/ directory
+-NETFILTEROBJS = nftnlrdr.o nftpinhole.o nfct_get.o nftnlrdr_misc.o
++CPPFLAGS += -DPANEL_UBUS
++LDLIBS += -lubus -lubox
++NETFILTEROBJS = panel-ubus.o nftnlrdr.o nftpinhole.o nfct_get.o nftnlrdr_misc.o
+ 
+ ALLOBJS = $(BASEOBJS) $(LNXOBJS) $(NETFILTEROBJS) $(OTHEROBJS)
+ 
+--- a/upnpredirect.c
++++ b/upnpredirect.c
+@@ -112,7 +112,7 @@
+ 		return 0;
+ 	}
+ 
+-	snprintf( str, sizeof(str), "%s:%u", proto_itoa(proto), eport);
++	snprintf( str, sizeof(str), "%s:%u:", proto_itoa(proto), eport);
+ 	str_size = strlen(str);
+ 
+ 	tmp = mkstemp(tmpfilename);

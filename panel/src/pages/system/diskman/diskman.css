@@ -1,0 +1,102 @@
+.diskman-picker,
+.diskman-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 0.65rem;
+}
+.diskman-choice {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  text-align: start;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 21%, transparent);
+  border-radius: 0.75rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.diskman-choice[aria-pressed='true'] {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.diskman-choice strong,
+.diskman-facts dd {
+  overflow-wrap: anywhere;
+}
+.diskman-choice span,
+.diskman-facts dt {
+  font-size: 0.82rem;
+}
+.diskman-facts {
+  margin: 0 0 1rem;
+  row-gap: 0.9rem;
+}
+.diskman-facts dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+.diskman-map {
+  display: flex;
+  height: 0.75rem;
+  border-radius: 1rem;
+  overflow: hidden;
+  margin: 0 0 0.85rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.diskman-map i {
+  flex-basis: 0;
+}
+.diskman-map i:not([data-free]) {
+  background: currentColor;
+  opacity: 0.68;
+}
+.diskman-map i[data-color='1']:not([data-free]) {
+  opacity: 0.35;
+}
+.diskman-map i[data-color='2']:not([data-free]) {
+  opacity: 0.8;
+}
+.diskman-map i[data-color='3']:not([data-free]) {
+  opacity: 0.5;
+}
+.diskman .dtable .toolbar {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.diskman .dtable .sbtn {
+  white-space: nowrap;
+}
+.diskman-output {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 23rem;
+  overflow: auto;
+}
+.diskman-target {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.diskman-members {
+  border: 0;
+  padding: 0.5rem 0;
+  margin: 0.5rem 0;
+}
+.diskman-members label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+}
+@media (max-width: 1180px) {
+  .diskman .dtable .toolbar {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 560px) {
+  .diskman-output { max-height: none; overflow: visible; }
+}

@@ -1,0 +1,660 @@
+#!/usr/bin/env ucode
+
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Adapted from sbwml/luci-app-diskman at be87fcb92c472821bcedbefbfc8b7e8d9e039449.
+// The panel carries the ucode backend independently of LuCI.
+'use strict';
+
+let fs = require("fs");
+
+function read_file(path) {
+	let f = fs.open(path, "r");
+	if (!f) return "";
+
+	let res = f.read("all");
+	f.close();
+
+	if (res == null) return "";
+	return trim(res);
+}
+
+function file_exists(path) {
+	let f = fs.open(path, "r");
+	if (f) {
+		f.close();
+		return true;
+	}
+	return false;
+}
+
+function exec_cmd_status(cmd) {
+	let f = fs.popen(cmd, "r");
+	if (!f) return { out: "", code: -1 };
+
+	let res = f.read("all");
+	let code = f.close();
+
+	if (res == null) res = "";
+	return { out: trim(res), code: code };
+}
+
+function exec_cmd(cmd) {
+	return exec_cmd_status(cmd).out;
+}
+
+function parse_smart(dev) {
+	let out = exec_cmd("smartctl -a " + dev);
+	let res = { model: "-", serial: "-", temp: "-", sata_ver: "-", rpm: "-", health: "-" };
+	
+	if (!out || match(out, /Unable to detect device type/)) return res;
+
+	let lines = split(out, "\n");
+	for (let i = 0; i < length(lines); i++) {
+		let line = lines[i];
+		let m;
+
+		if ((m = match(line, /^(Model Number|Device Model|Vendor):\s+(.+)$/))) {
+			res.model = trim(m[2]);
+		} else if ((m = match(line, /^Serial Number:\s+(.+)$/))) {
+			res.serial = trim(m[1]);
+		} else if ((m = match(line, /^Temperature:\s+(.+)$/))) {
+			res.temp = trim(m[1]);
+		} else if ((m = match(line, /^Current Drive Temperature:\s+(.+)$/))) {
+			res.temp = trim(m[1]);
+		} else if ((m = match(line, /^194 Temperature_Celsius[^-]*-\s+(\d+)/))) {
+			if (res.temp == "-") res.temp = trim(m[1]);
+		} else if ((m = match(line, /^(SATA Version is|NVMe Version):\s+(.+)$/))) {
+			res.sata_ver = trim(m[2]);
+		} else if ((m = match(line, /^Rotation Rate:\s+(.+)$/))) {
+			res.rpm = trim(m[1]);
+		} else if ((m = match(line, /^(SMART overall-health self-assessment test result|SMART Health Status):\s+(.+)$/))) {
+			res.health = trim(m[2]);
+		}
+	}
+
+	if (res.temp != "-") {
+		let tm = match(res.temp, /^(\d+)/);
+		if (tm) {
+			res.temp = tm[1] + "℃";
+		}
+	}
+
+	return res;
+}
+
+function visible_name(name) {
+	return match(name, /^[A-Za-z0-9_-]+$/) && !match(name, /^(loop|ram|mtdblock|zram|sr)/) && !match(name, /(boot[0-9]+|rpmb)$/);
+}
+
+function valid_device(dev) {
+	let m = match(dev || "", /^\/dev\/([A-Za-z0-9_-]+)$/);
+	return m && visible_name(m[1]) && fs.stat(dev)?.type == "block" && fs.stat("/sys/class/block/" + m[1]);
+}
+
+function quote_arg(value) {
+	return "'" + join("'\\''", split(value, "'")) + "'";
+}
+
+function run_args(args) {
+	let res = exec_cmd_status(join(" ", map(args, quote_arg)) + " 2>&1");
+	return res.code == 0 ? { code: 0, output: res.out } : { code: res.code || 1, error: res.out || "Command failed" };
+}
+
+function mount_path(s) {
+	return replace(replace(replace(replace(s, /\\040/g, " "), /\\011/g, "\t"), /\\012/g, "\n"), /\\134/g, "\\");
+}
+
+function usage_snapshot() {
+	let mounts = [];
+	for (let line in split(read_file("/proc/self/mountinfo"), "\n")) {
+		let halves = split(line, " - ");
+		if (length(halves) != 2) continue;
+		let info = split(halves[0], " "), source = split(halves[1], " ")[1];
+		push(mounts, { devno: info[2], target: mount_path(info[4]), source: mount_path(source) });
+	}
+	let swaps = {};
+	for (let line in split(read_file("/proc/swaps"), "\n")) {
+		let m = match(line, /^(\/dev\/\S+)/);
+		if (m) swaps[fs.realpath(m[1]) || m[1]] = true;
+	}
+	return { mounts, swaps };
+}
+
+function device_usage(dev, usage) {
+	let sys = "/sys/class/block/" + fs.basename(dev);
+	let devno = read_file(sys + "/dev");
+	let mounts = filter(usage.mounts, m => m.source == dev || m.devno == devno);
+	return {
+		mount: mounts[0]?.target || "", mounts,
+		protected: length(filter(mounts, m => match(m.target, /^\/(rom|overlay|boot)?$/) || index(m.target, "/boot/") == 0)) > 0,
+		busy: !!usage.swaps[dev] || length(fs.glob(sys + "/holders/*")) > 0
+	};
+}
+
+function children(dev) {
+	let result = [];
+	for (let path in fs.glob("/sys/class/block/" + fs.basename(dev) + "/*/partition") || []) {
+		let name = fs.basename(fs.dirname(path));
+		if (visible_name(name)) push(result, "/dev/" + name);
+	}
+	return result;
+}
+
+function is_partition(dev) {
+	return fs.access("/sys/class/block/" + fs.basename(dev) + "/partition");
+}
+
+function parted(args) {
+	let r = run_args(["parted", ...args]);
+	if (r.code != 0) return r;
+	if (match(r.output, /(^|\n)(Error|Warning):/i)) return { code: 1, error: r.output };
+	return r;
+}
+
+const job_root = "/var/run/openwrt-panel-diskman";
+
+function task_status(id) {
+	if (!match(id || "", /^task-[a-zA-Z0-9]{6}$/)) return { code: 1, status: "not_found", error: "Invalid task ID" };
+	let dir = job_root + "/" + id;
+	if (!fs.stat(dir)) return { code: 1, status: "not_found", error: "Task not found" };
+	let output = read_file(dir + "/log");
+	let code = read_file(dir + "/status");
+	if (code == "") {
+		let owner = split(read_file(dir + "/pid"), " ");
+		if (match(owner[0], /^\d+$/) && owner[1] &&
+		    split(read_file("/proc/" + owner[0] + "/stat"), " ")[21] == owner[1])
+			return { code: 0, status: "running", output };
+		// The worker can exit between our status read and the PID check.
+		code = read_file(dir + "/status");
+		if (code == "") return { code: 1, status: "failed", error: output || "Worker stopped before reporting a result" };
+	}
+	return int(code) == 0 ? { code: 0, status: "completed", output } : { code: int(code), status: "failed", error: output };
+}
+
+function start_task(args) {
+	// The caller holds the mutation lock until the worker and its ID are published.
+	let dir = fs.mkdtemp(job_root + "/task-XXXXXX");
+	if (!dir) return { code: 1, error: "Cannot create task directory" };
+	let id = fs.basename(dir);
+	if (!fs.writefile(job_root + "/active", id)) return { code: 1, error: "Cannot record task" };
+	let command = join(" ", map(args, quote_arg));
+	let r = exec_cmd_status(sprintf("cd %s && ( %s >log 2>&1; rc=$?; sync; echo $rc >done && mv done status ) </dev/null >/dev/null 2>&1 & echo $!", quote_arg(dir), command));
+	if (r.code != 0 || !match(r.out, /^\d+$/)) return { code: 1, error: "Cannot start disk task" };
+	let ticks = split(read_file("/proc/" + r.out + "/stat"), " ")[21];
+	fs.writefile(dir + "/pid", r.out + " " + (ticks || ""));
+	return { code: 0, background: true, task_id: id };
+}
+
+function prune_tasks() {
+	for (let dir in fs.glob(job_root + "/task-*") || []) {
+		let st = fs.stat(dir);
+		if (time() - st.mtime < 86400 || task_status(fs.basename(dir)).status == "running") continue;
+		for (let name in ["log", "status", "pid", "done"]) fs.unlink(dir + "/" + name);
+		fs.rmdir(dir);
+	}
+}
+
+function mutation(handler) {
+	return function(req) {
+		fs.mkdir(job_root, 0700);
+		let lock = fs.open(job_root + "/lock", "a");
+		if (!lock || !lock.lock("xn")) return { code: 1, error: "Another disk operation is running" };
+		let result;
+		try {
+			let active = read_file(job_root + "/active");
+			if (active && task_status(active).status == "running")
+				result = { code: 1, error: "Another disk operation is running" };
+			else {
+				prune_tasks();
+				result = handler(req.args || {});
+			}
+		} catch (e) {
+			result = { code: 1, error: "" + e };
+		}
+		lock.close();
+		return result;
+	};
+}
+
+function unmount_members(devices, usage) {
+	let targets = {};
+	for (let dev in devices) {
+		let state = device_usage(dev, usage);
+		if (state.protected || state.busy) return { code: 1, error: "Device is in use: " + dev };
+		for (let m in state.mounts) targets[m.target] = true;
+	}
+	// Unmount nested subvolumes first; stop on the first error before wiping anything.
+	for (let target in sort(keys(targets), (a, b) => length(b) - length(a))) {
+		let r = run_args(["umount", target]);
+		if (r.code != 0) return r;
+	}
+	return { code: 0 };
+}
+
+let methods;
+function pool_for(dev, pools) {
+	for (let p in pools || methods.get_btrfs_info.call().pools)
+		if (length(filter(p.devices, d => d.path == dev))) return p;
+	return null;
+}
+
+methods = {
+	get_disk_info: {
+		call: function() {
+			let disks = [];
+			let supported_fs_map = {};
+			let search_dirs = ["/sbin", "/usr/sbin", "/bin", "/usr/bin"];
+
+			for (let d = 0; d < length(search_dirs); d++) {
+				let bins = fs.glob(search_dirs[d] + "/mkfs.*");
+				if (type(bins) == "array") {
+					for (let i = 0; i < length(bins); i++) {
+						let m = match(bins[i], /mkfs\.([^/]+)$/);
+						if (m) {
+							if (m[1] == "fat" || m[1] == "vfat" || m[1] == "msdos") {
+								supported_fs_map["fat16"] = true;
+								supported_fs_map["fat32"] = true;
+							} else {
+								supported_fs_map[m[1]] = true;
+							}
+						}
+					}
+				}
+			}
+			
+			if (fs.access("/usr/sbin/mkswap", "x") || fs.access("/sbin/mkswap", "x")) {
+				supported_fs_map["swap"] = true;
+			}
+
+			let supported_fs = [];
+			for (let k in supported_fs_map) {
+				push(supported_fs, k);
+			}
+
+			let blocks = fs.glob("/sys/block/*");
+			if (type(blocks) != "array") {
+				return { disks: disks, supported_fs: supported_fs };
+			}
+
+			let fs_info = {};
+			let usage = usage_snapshot();
+			let block_info_out = exec_cmd("block info");
+			if (block_info_out != "") {
+				let lines = split(block_info_out, "\n");
+				for (let i = 0; i < length(lines); i++) {
+					let line = lines[i];
+					let dev_match = match(line, /^(\/dev\/[a-zA-Z0-9_.-]+):/);
+					let type_match = match(line, /TYPE="([^"]+)"/);
+					let mount_match = match(line, /MOUNT="([^"]+)"/);
+					
+					if (dev_match) {
+						fs_info[dev_match[1]] = {
+							type: type_match ? type_match[1] : "unknown",
+							mount: mount_match ? mount_match[1] : ""
+						};
+					}
+				}
+			}
+
+			let df_info = {};
+			let df_out = exec_cmd("df -kP");
+			if (df_out != "") {
+				let lines = split(df_out, "\n");
+				for (let i = 0; i < length(lines); i++) {
+					let line = lines[i];
+					let m = match(line, /^(\/dev\/[a-zA-Z0-9_.-]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([0-9]+%)\s+(.+)$/);
+					
+					if (m) {
+						df_info[m[1]] = {
+							used: int(m[3]) * 1024,
+							free: int(m[4]) * 1024,
+							usage: m[5]
+						};
+					}
+				}
+			}
+
+			for (let i = 0; i < length(blocks); i++) {
+				let block_path = blocks[i];
+				let parts_arr = split(block_path, "/");
+				let dev_name = parts_arr[length(parts_arr) - 1];
+
+				if (!visible_name(dev_name)) {
+					continue;
+				}
+
+				let size_str = read_file(block_path + "/size");
+				let disk_size = (int(size_str) || 0) * 512;
+				if (disk_size <= 0) continue;
+				let full_dev_path = "/dev/" + dev_name;
+
+				let log_sec = read_file(block_path + "/queue/logical_block_size");
+				let phy_sec = read_file(block_path + "/queue/physical_block_size");
+				let sector_size_str = (log_sec || "512") + "/" + (phy_sec || "512");
+
+				let ptable_out = exec_cmd("parted -s " + full_dev_path + " print 2>/dev/null | grep 'Partition Table'");
+				let ptable_m = match(ptable_out, /Partition Table:\s+(.+)/);
+				let ptable_val = "-";
+				
+				if (ptable_m) {
+					let p_type = trim(ptable_m[1]);
+					if (p_type == "msdos") ptable_val = "MBR";
+					else if (p_type == "gpt") ptable_val = "GPT";
+					else if (p_type == "loop") ptable_val = "LOOP";
+					else ptable_val = p_type;
+				}
+
+				let smart = parse_smart(full_dev_path);
+				let sys_model = "";
+				let sys_serial = read_file(block_path + "/device/serial");
+
+				if (match(dev_name, /^mmcblk/)) {
+					sys_model = read_file(block_path + "/device/name");
+				} else {
+					sys_model = read_file(block_path + "/device/model");
+				}
+
+				let final_model = (smart.model != "-" && smart.model != "") ? smart.model : (sys_model || "-");
+				let final_serial = (smart.serial != "-" && smart.serial != "") ? smart.serial : (sys_serial || "-");
+
+				let disk_state = device_usage(full_dev_path, usage);
+				let disk_obj = {
+					fs_type: fs_info[full_dev_path]?.type || "unknown",
+					mount: disk_state.mount,
+					protected: disk_state.protected,
+					busy: disk_state.busy,
+					path: full_dev_path,
+					name: dev_name,
+					model: final_model,
+					serial: final_serial,
+					size: disk_size,
+					sector_size: sector_size_str,
+					temp: smart.temp || "-",
+					ptable: ptable_val,
+					sata_ver: smart.sata_ver || "-",
+					rpm: smart.rpm || "-",
+					health: smart.health || "-",
+					partitions: []
+				};
+
+				let potential_parts = fs.glob(block_path + "/" + dev_name + "*");
+				if (type(potential_parts) == "array") {
+					for (let j = 0; j < length(potential_parts); j++) {
+						let part_path = potential_parts[j];
+
+						if (!file_exists(part_path + "/partition")) {
+							continue;
+						}
+
+						let p_arr = split(part_path, "/");
+						let part_name = p_arr[length(p_arr) - 1];
+
+						if (match(part_name, /(boot[0-9]+|rpmb)$/)) {
+							continue;
+						}
+
+						let p_size_str = read_file(part_path + "/size");
+						let p_start_str = read_file(part_path + "/start");
+						let full_part_path = "/dev/" + part_name;
+
+						let p_info = fs_info[full_part_path] || { type: "unknown", mount: "" };
+						let p_df = df_info[full_part_path];
+						let part_state = device_usage(full_part_path, usage);
+
+						push(disk_obj.partitions, {
+							path: full_part_path,
+							name: part_name,
+							size: (int(p_size_str) || 0) * 512,
+							start: (int(p_start_str) || 0) * 512,
+							fs_type: p_info.type,
+							mount: part_state.mount || p_info.mount,
+							protected: part_state.protected,
+							busy: part_state.busy,
+							number: int(read_file(part_path + "/partition")),
+							used: p_df ? p_df.used : null,
+							free: p_df ? p_df.free : null,
+							usage: p_df ? p_df.usage : "-"
+						});
+					}
+				}
+				
+				push(disks, disk_obj);
+			}
+			
+			return { disks: disks, supported_fs: supported_fs };
+		}
+	},
+
+	get_btrfs_info: {
+		call: function() {
+			let usage = usage_snapshot();
+			
+			let out = exec_cmd("btrfs filesystem show 2>/dev/null");
+			let pools = [];
+			let lines = split(out, "\n");
+			let current_pool = null;
+
+			for (let i = 0; i < length(lines); i++) {
+				let line = lines[i];
+				let m_label = match(line, /^Label:\s*'([^']*)'\s*uuid:\s*([a-f0-9\-]+)/i);
+				if (!m_label) m_label = match(line, /^Label:\s*(\S+)\s*uuid:\s*([a-f0-9\-]+)/i);
+				
+				if (m_label) {
+					if (current_pool) push(pools, current_pool);
+					
+					current_pool = {
+						label: (m_label[1] == "none") ? "" : m_label[1],
+						uuid: m_label[2],
+						devices: [],
+						mounted: false
+					};
+					continue;
+				}
+				
+				if (current_pool) {
+					let total = match(line, /Total devices\s+([0-9]+)/);
+					if (total) current_pool.expected_devices = int(total[1]);
+					let m_dev = match(line, /size\s+([0-9a-zA-Z.]+).*path\s+(\S+)/i);
+					if (m_dev) {
+						push(current_pool.devices, { path: m_dev[2], size_str: m_dev[1] });
+					} else {
+						let m_path = match(line, /path\s+(\S+)/);
+						if (m_path) push(current_pool.devices, { path: m_path[1], size_str: "" });
+					}
+				}
+			}
+			
+			if (current_pool) {
+				push(pools, current_pool);
+			}
+			
+			for (let p in pools) {
+				p.missing = p.expected_devices > length(p.devices);
+				for (let member in p.devices) {
+					let state = device_usage(member.path, usage);
+					if (state.protected || state.busy) p.protected = true;
+					if (state.mount) {
+						p.mounted = true;
+						p.mounted_device = member.path;
+						p.mount = state.mount;
+					}
+				}
+			}
+			return { pools: pools };
+		}
+	},
+	get_smart_raw: {
+		args: { device: "string" },
+		call: function(req) {
+			let dev = req.args?.device;
+			if (!valid_device(dev) || is_partition(dev)) return { code: 1, error: "Unknown disk" };
+			// smartctl also uses exit bits to report health findings. Preserve the report.
+			let r = exec_cmd_status("smartctl -a " + quote_arg(dev) + " 2>&1");
+			let start = index(r.out, "=== START OF ");
+			if (start < 0 && r.code != 0) return { code: r.code, error: r.out };
+			return { code: 0, output: start < 0 ? r.out : substr(r.out, start) };
+		}
+	},
+
+	set_ptable: {
+		args: { device: "string", label: "string" },
+		call: mutation(function(a) {
+			if (!valid_device(a.device) || is_partition(a.device) || (a.label != "msdos" && a.label != "gpt"))
+				return { code: 1, error: "Invalid disk or partition table" };
+			let state = device_usage(a.device, usage_snapshot());
+			if (state.mount || state.busy || length(children(a.device)) || pool_for(a.device))
+				return { code: 1, error: "Disk is in use or already partitioned" };
+			return parted(["-s", a.device, "mklabel", a.label]);
+		})
+	},
+
+	part_add: {
+		args: { device: "string", type: "string", start: "string", end: "string" },
+		call: mutation(function(a) {
+			if (!valid_device(a.device) || is_partition(a.device) || a.type != "primary" ||
+			    !match(a.start || "", /^\d+$/) || !match(a.end || "", /^\d+$/))
+				return { code: 1, error: "Invalid disk or sector bounds" };
+			let sys = "/sys/class/block/" + fs.basename(a.device);
+			let sector = int(read_file(sys + "/queue/logical_block_size"));
+			if (!sector) return { code: 1, error: "Unknown logical sector size" };
+			let start = int(a.start), end = int(a.end);
+			let limit = int(read_file(sys + "/size")) * 512 / sector;
+			let state = device_usage(a.device, usage_snapshot());
+			if (state.mount || state.busy || pool_for(a.device)) return { code: 1, error: "Disk is in use" };
+			if (start < 2048 || start > end || end >= limit || start % 2048 || (end + 1) % 2048)
+				return { code: 1, error: "Sector range is outside the disk or unaligned" };
+			for (let child in children(a.device)) {
+				let path = "/sys/class/block/" + fs.basename(child);
+				let first = int(read_file(path + "/start")) * 512 / sector;
+				let count = int(read_file(path + "/size")) * 512 / sector;
+				if (start < first + count && end >= first) return { code: 1, error: "Sector range is occupied" };
+			}
+			return parted(["-s", "-f", "-a", "optimal", a.device, "mkpart", "primary", a.start + "s", a.end + "s"]);
+		})
+	},
+
+	part_del: {
+		args: { device: "string", part_num: "string" },
+		call: mutation(function(a) {
+			if (!valid_device(a.device) || is_partition(a.device) || !match(a.part_num || "", /^[1-9]\d*$/))
+				return { code: 1, error: "Invalid disk or partition number" };
+			for (let part in children(a.device)) {
+				if (read_file("/sys/class/block/" + fs.basename(part) + "/partition") != a.part_num) continue;
+				let state = device_usage(part, usage_snapshot());
+				if (state.mount || state.busy || pool_for(part)) return { code: 1, error: "Partition is in use" };
+				return parted(["-s", a.device, "rm", a.part_num]);
+			}
+			return { code: 1, error: "Partition no longer exists" };
+		})
+	},
+
+	format_device: {
+		args: { device: "string", fstype: "string" },
+		call: mutation(function(a) {
+			let dev = a.device, fmt = a.fstype;
+			if (!valid_device(dev) || !is_partition(dev) || !match(fmt || "", /^[a-z0-9]+$/))
+				return { code: 1, error: "Invalid partition or filesystem" };
+			let state = device_usage(dev, usage_snapshot());
+			if (state.mount || state.busy || pool_for(dev)) return { code: 1, error: "Partition is in use" };
+			let args = ["mkfs." + fmt];
+			if (fmt == "swap") args = fs.access("/usr/sbin/mkswap", "x") ? ["/usr/sbin/mkswap", "-f"] : ["/sbin/mkswap"];
+			else if (fmt == "fat16" || fmt == "fat32") args = ["mkfs.fat", "-F", substr(fmt, 3)];
+			else if (match(fmt, /^ext[234]$/)) push(args, "-F");
+			else if (match(fmt, /^(xfs|btrfs|f2fs|ntfs)$/)) push(args, "-f");
+			push(args, dev);
+			return start_task(args);
+		})
+	},
+
+	mount_device: {
+		args: { device: "string", target: "string", options: "string" },
+		call: mutation(function(a) {
+			if (!valid_device(a.device) || !match(a.target || "", /^\/[^[:cntrl:]]+$/) ||
+			    match(a.target, /(^|\/)\.\.?($|\/)/) || match(a.options || "", /[[:cntrl:]]/))
+				return { code: 1, error: "Invalid device, mount point or options" };
+			let usage = usage_snapshot(), state = device_usage(a.device, usage);
+			let pool = pool_for(a.device);
+			if (state.busy || state.mount || pool?.mounted) return { code: 1, error: "Device is in use" };
+			let r = run_args(["mkdir", "-p", a.target]);
+			if (r.code != 0) return r;
+			let target = fs.realpath(a.target);
+			if (!target || length(filter(usage.mounts, m => m.target == target))) return { code: 1, error: "Mount point is in use" };
+			let args = ["mount"];
+			if (pool) push(args, "-t", "btrfs");
+			if (a.options) push(args, "-o", a.options);
+			push(args, a.device, target);
+			return run_args(args);
+		})
+	},
+
+	umount_device: {
+		args: { device: "string" },
+		call: mutation(function(a) {
+			if (!valid_device(a.device)) return { code: 1, error: "Unknown device" };
+			let pool = pool_for(a.device);
+			let dev = pool?.mounted_device || a.device;
+			let usage = usage_snapshot();
+			if (!device_usage(dev, usage).mount) return { code: 1, error: "Device is not mounted" };
+			return unmount_members([dev], usage);
+		})
+	},
+
+	eject_disk: {
+		args: { device: "string" },
+		call: mutation(function(a) {
+			if (!valid_device(a.device) || is_partition(a.device)) return { code: 1, error: "Unknown disk" };
+			let devices = [a.device, ...children(a.device)];
+			// A mounted Btrfs volume can report a different member as its mount source.
+			for (let p in methods.get_btrfs_info.call().pools) {
+				if (p.mounted && length(filter(p.devices, d => index(devices, d.path) >= 0)))
+					push(devices, p.mounted_device);
+			}
+			let r = unmount_members(devices, usage_snapshot());
+			return r.code == 0 ? run_args(["sync"]) : r;
+		})
+	},
+
+	btrfs_create: {
+		args: { level: "string", devices: "string" },
+		call: mutation(function(a) {
+			let minimum = { single: 1, raid0: 2, raid1: 2, raid10: 4 };
+			let devices = filter(split(a.devices || "", " "), d => length(d));
+			if (!minimum[a.level] || length(devices) < minimum[a.level])
+				return { code: 1, error: "Too few devices for this Btrfs profile" };
+			let seen = {}, usage = usage_snapshot(), pools = methods.get_btrfs_info.call().pools;
+			for (let dev in devices) {
+				if (seen[dev] || !valid_device(dev) || length(children(dev))) return { code: 1, error: "Invalid pool member: " + dev };
+				let state = device_usage(dev, usage);
+				if (state.mount || state.busy || pool_for(dev, pools)) return { code: 1, error: "Pool member is in use: " + dev };
+				seen[dev] = true;
+			}
+			// mkfs.btrfs checks the complete set before replacing signatures.
+			return start_task(["mkfs.btrfs", "-f", "-d", a.level, "-m", a.level, ...devices]);
+		})
+	},
+
+	btrfs_remove: {
+		args: { uuid: "string" },
+		call: mutation(function(a) {
+			let pool = filter(methods.get_btrfs_info.call().pools, p => p.uuid == a.uuid)[0];
+			if (!pool || pool.protected || !length(pool.devices)) return { code: 1, error: "Pool is unavailable or in use" };
+			if (pool.missing) return { code: 1, error: "Missing pool member" };
+			let devices = map(pool.devices, d => d.path);
+			if (length(filter(devices, d => !valid_device(d)))) return { code: 1, error: "Missing pool member" };
+			let r = unmount_members(devices, usage_snapshot());
+			if (r.code != 0) return r;
+			for (let dev in devices) {
+				r = run_args(["wipefs", "-a", "-t", "btrfs", dev]);
+				if (r.code != 0) return r;
+			}
+			return run_args(["btrfs", "device", "scan", "--forget", ...devices]);
+		})
+	},
+
+	check_task: {
+		args: { task_id: "string" },
+		call: function(req) { return task_status(req.args?.task_id); }
+	}
+};
+
+return { "luci.diskman": methods };

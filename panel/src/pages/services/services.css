@@ -1,0 +1,72 @@
+.plugin-frame {
+  display: block;
+  width: 100%;
+  height: clamp(28rem, 76dvh, 65rem);
+  border: 1px solid var(--line, #ffffff30);
+  border-radius: 0.8rem;
+  margin-top: 1rem;
+  background: white;
+}
+.plugin-result {
+  margin-top: 1rem;
+  min-width: 0;
+}
+.plugin-result .logview {
+  max-height: 24rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.service-availability {
+  grid-column: 1/-1;
+  margin: 0 0.4rem;
+}
+.native-tree,
+.native-inline,
+.native-add {
+  min-width: 0;
+}
+.native-inline,
+.native-add {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.native-inline > .input,
+.native-add > .input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.native-tree .more {
+  margin: 0.35rem 0;
+}
+.native-tree .more[open] {
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--line, #ffffff30);
+}
+.native-add {
+  margin: 0.7rem 0;
+}
+@media (max-width: 560px) {
+  .plugin-frame {
+    height: 72dvh;
+  }
+  .native-tree .more[open] {
+    padding-left: 0.3rem;
+  }
+}
+
+.plugin-chart {
+  width: 100%;
+  height: 155px;
+  display: block;
+}
+
+.proxy-console { display: block; width: 100%; height: min(78dvh, 850px); margin-top: 12px; border: 0; background: white; }
+.tile:has(.proxy-console) { grid-column: 1 / -1; }
+
+/* 服务总览: the kind and, while the order is arranged, the plain name (it doesn't link away) stay on
+   one line; the purpose takes the wrapping when the grip and the move buttons need room. */
+.service-name { font-weight: 500; white-space: nowrap; }
+.service-kind { white-space: nowrap; }

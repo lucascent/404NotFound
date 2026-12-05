@@ -1,0 +1,55 @@
+/* Design tokens: shape, type and motion. Colour is not set here; it comes from the picture
+   (scene/solve.js). The accent below is only what the page starts with, before the first
+   picture has been read. */
+:root {
+  /* Latin faces before the CJK ones: fallback is per glyph, so Latin and digits come from the
+     first and Chinese from PingFang / YaHei, rather than YaHei drawing everything on Windows. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display",
+    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  /* New York on Apple systems, then a Song face for the Chinese glyphs it lacks. */
+  --font-serif: ui-serif, "New York", Georgia, "Songti SC", "STSong", "Source Han Serif SC",
+    "Noto Serif CJK SC", "SimSun", serif;
+  /* The clock and greeting. Latin and digits in Didot; Chinese in 汉仪全唐诗 for the small lines
+     and 阿里妈妈刀隶体 for the greeting. These are read from the system, not shipped: 汉仪 needs a
+     licence to bundle, so a machine without them falls back to a Song face. */
+  --hero-num: Didot, "Bodoni 72", "Bodoni Moda", "Playfair Display", Georgia, serif;
+  --hero-text: Didot, "HYQuanTangShiJ", "汉仪全唐诗简", "Songti SC", "STSong", "Source Han Serif SC",
+    "Noto Serif CJK SC", "SimSun", serif;
+  --hero-title: Didot, "Alimama DaoLiTi", "阿里妈妈刀隶体", "Songti SC", "STSong", "Source Han Serif SC",
+    "Noto Serif CJK SC", "SimSun", serif;
+  /* The sign-in card: SF / Segoe for Latin and digits, 思源黑体 (then PingFang, YaHei) for Chinese,
+     which is lighter and more even than PingFang at the card's large, widely spaced title. */
+  --font-card: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
+    "Source Han Sans SC", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --r-sm: 12px;
+  --r-md: 18px;
+  --r-lg: 28px;
+  --r-xl: 40px;
+  --r-pill: 999px;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --spring: cubic-bezier(.34, 1.45, .64, 1);
+  /* Selection moving between items, and what it opens following it. */
+  --settle: cubic-bezier(.22, 1, .36, 1);
+  --t-glide: .42s;
+  --t-fast: .16s;
+  --t: .28s;
+  --t-slow: .52s;
+
+  --page: 22 24 29;
+
+  --accent: 79 81 186;
+  --accent-hi: 86 88 196;
+  --accent-lo: 70 71 172;
+  --accent-deep: 52 52 140;
+  --accent-pale: 170 172 246;
+  --accent-glow: 112 114 222;
+
+  /* A fine noise that takes the plastic sheen off smooth surfaces (HomePage/frost-test.html). */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.6 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}

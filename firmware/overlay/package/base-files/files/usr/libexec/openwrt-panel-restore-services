@@ -1,0 +1,93 @@
+#!/bin/sh
+set -eu
+umask 077
+factory=/usr/share/openwrt-panel/factory-services
+backup=/etc/uci-defaults/.panel-service-boot
+legacy=/etc/uci-defaults/10_disable_services
+packages=/etc/backup/installed_packages.txt
+pending=/etc/openwrt-panel/service-migration-pending
+resume=/var/run/openwrt-panel-resume
+. /lib/functions/panel-services.sh
+
+case "${1:-}" in export|restore)
+	if [ "${OPENWRT_PANEL_GUARD_ACTIVE:-}" != 1 ]; then
+		mkdir -p /var/lock
+		(
+			flock -x 9 || exit 1
+			OPENWRT_PANEL_GUARD_ACTIVE=1 "$0" "$1" 9>&-
+			result=$?
+			exit "$result"
+		) 9>>/var/lock/openwrt-panel-services.lock
+		exit $?
+	fi;;
+esac
+
+case "${1:-}" in
+	export)
+		printf 'v1\n'
+		while IFS= read -r svc; do
+			[ -x "/etc/init.d/$svc" ] || continue
+			if "/etc/init.d/$svc" enabled; then flag=on; else flag=off; fi
+			printf '%s %s\n' "$svc" "$flag"
+		done < "$factory";;
+	restore)
+		[ -s "$factory" ] || exit 0
+		export OPENWRT_PANEL_RESTORING=1
+		dir=$(mktemp -d /tmp/panel-service-restore.XXXXXX)
+		trap 'rm -rf "$dir"' EXIT
+		: > "$dir/pending"; : > "$dir/resume"; : > "$dir/known"
+		[ ! -s "$pending" ] || cat "$pending" >> "$dir/pending"
+		version=''
+		if [ -f "$backup" ]; then IFS= read -r version < "$backup" || :; fi
+		if [ "$version" != v1 ] && [ -s "$packages" ]; then
+			while read -r pkg rest; do
+				case "$pkg" in ''|*[!A-Za-z0-9.+_-]*) continue;; esac
+				list=/lib/apk/packages/$pkg.list
+				[ ! -f "$list" ] || sed -n 's,^/etc/init.d/,,p' "$list"
+			done < "$packages" | sort -u > "$dir/known"
+		fi
+		while IFS= read -r svc; do
+			[ -x "/etc/init.d/$svc" ] || continue
+			flag=''
+			if [ "$version" = v1 ]; then
+				flag=$(awk -v name="$svc" '$1 == name && NF == 2 {print $2; exit}' "$backup")
+				# Absent on the source device: respect the new image default.
+				[ -n "$flag" ] || continue
+			elif grep -Fxq "/etc/init.d/$svc disable" "$legacy" 2>/dev/null; then
+				flag=off
+			elif "/etc/init.d/$svc" enabled || grep -Fxq "$svc" "$dir/known"; then
+				flag=on
+			else
+				printf '%s\n' "$svc" >> "$dir/pending"
+				continue
+			fi
+			case "$flag" in
+				on) if ! "/etc/init.d/$svc" enable; then
+						printf '%s\n' "$svc" >> "$dir/pending"
+						continue
+					fi
+					rm -f "/var/run/openwrt-panel-services/stopped/$svc"
+					for link in /etc/rc.d/S[0-9][0-9]"$svc"; do
+						[ ! -L "$link" ] || printf '%s\n' "$link" >> "$dir/resume"
+					done;;
+				off) "/etc/init.d/$svc" disable || printf '%s\n' "$svc" >> "$dir/pending";;
+				*) printf '%s\n' "$svc" >> "$dir/pending";;
+			esac
+		done < "$factory"
+		mkdir -p /var/run /etc/openwrt-panel
+		sort -u "$dir/resume" > "$resume"
+		if [ -s "$dir/pending" ]; then
+			sort -u "$dir/pending" > "$pending.new" && mv "$pending.new" "$pending"
+		else rm -f "$pending"; fi
+		rm -f "$backup";;
+	resume)
+		[ -f "$resume" ] || exit 0
+		while IFS= read -r link; do
+			svc="${link##*/S[0-9][0-9]}"
+			panel_service_managed "$svc" && [ -L "$link" ] || continue
+			# rcS may already have scheduled this service.
+			panel_service_wanted "$svc" || "$link" boot || logger -t panel-services "Could not resume $svc"
+		done < "$resume"
+		rm -f "$resume";;
+	*) exit 2;;
+esac

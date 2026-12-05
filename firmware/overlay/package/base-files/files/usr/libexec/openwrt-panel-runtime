@@ -1,0 +1,8 @@
+#!/bin/sh
+. /lib/functions/panel-services.sh
+[ "$#" = 2 ] || exit 2
+case "$1" in
+	managed) panel_service_managed "$2";;
+	wanted) panel_service_wanted "$2";;
+	*) exit 2;;
+esac

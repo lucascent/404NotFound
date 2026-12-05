@@ -1,0 +1,92 @@
+#!/usr/bin/ucode
+'use strict';
+import * as fs from 'fs';
+import {operationOwners} from '/usr/share/openwrt-panel/openwrt-panel-service-rules.uc';
+const verb = ARGV[0], id = ARGV[1], payload = ARGV[2];
+const registry = json(fs.readfile('/usr/share/openwrt-panel/operations.json'));
+const op = registry[id];
+function fail(message) { warn(message + '\n'); exit(2); }
+if (!op || !match(id, /^[a-z0-9_-]+$/)) fail('Unknown operation');
+const run = op.write ? 'run' : 'show';
+const poll = op.write ? 'result' : 'status';
+const helper = '/usr/libexec/openwrt-panel-job';
+const job = op.write ? id : 'ro-'+id;
+if (verb == poll || verb == 'stop') {
+  if (length(ARGV) != 2) fail('Invalid arguments');
+  exit(system([helper, verb == 'stop' ? 'stop' : 'status', job]));
+}
+if (verb != run || length(ARGV) != 3 || length(payload) > 32000) fail('Invalid request');
+let values;
+try { values = json(b64dec(payload)); } catch (e) { fail('Invalid form data'); }
+if (type(values) != 'object') fail('Invalid form');
+if (op.write && getenv('OPENWRT_PANEL_GUARD_ACTIVE')!='1' &&
+    exists(operationOwners,id))
+  exit(system(['/usr/libexec/openwrt-panel-guarded-helper','operation',...ARGV]));
+const patterns = {
+  ztNetwork:/^[a-fA-F0-9]{16}$/, ztPeer:/^[a-fA-F0-9]{10}$/, ztMoon:/^[a-fA-F0-9]{1,16}$/,
+  portlist:/^[a-zA-Z0-9_.:@-]+(,[a-zA-Z0-9_.:@-]+)*$/,
+  host:/^[a-zA-Z0-9:][a-zA-Z0-9_.:%-]{0,252}$/, ip:/^[0-9a-fA-F:.]+$/, device:/^[a-zA-Z0-9_][a-zA-Z0-9_.:@-]{0,63}$/,
+  provider:/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}$/, name:/^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,79}$/, word:/^[a-zA-Z0-9._][a-zA-Z0-9@.,:%_+=\/-]{0,253}$/,
+  tags:/^tag:[a-zA-Z0-9_-]+(,tag:[a-zA-Z0-9_-]+)*$/, routes:/^[0-9a-fA-F:.,\/]+$/,
+  mac:/^([a-fA-F0-9]{2}:){5}[a-fA-F0-9]{2}$/, decimal:/^[0-9]+(\.[0-9]+)?$/, pair:/^[0-9]+(,[0-9]+)?$/,
+  url:/^https?:\/\/[^[:space:]]+$/, webpath:/^\/[^[:space:]]*$/, localtarget:/^([0-9]{1,5}|https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?(\/[^[:space:]]*)?)$/,
+  sharedir:/^\/(mnt|srv)\/[A-Za-z0-9_ .\/-]+$/,
+  parameter:/^[A-Za-z0-9_]+=[a-zA-Z0-9.,:%_-]+$/, file:/^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$/
+};
+const dir = '/tmp/openwrt-panel-jobs/' + job;
+const args = [];
+for (let arg in (op.args || [])) push(args, arg == '@output' ? dir + '/output' : arg);
+const positional = [], object = {}, env = {};
+for (let k in values)
+  if (!filter(op.fields, field => field.key == k)[0]) fail('Unknown option');
+for (let field in op.fields) {
+  let val = values[field.key], flag = field.flag;
+  if (field.type == 'switch') {
+    if (val != null && type(val) != 'bool') fail('Invalid switch');
+    if (val) {
+      push(args,flag);
+      if (field.fixedValue == '@socket') push(args,dir+'/output/api.sock');
+    }
+    continue;
+  }
+  if (val == null || val === '' || (type(val) == 'array' && !length(val))) {
+    if (field.required) fail('Missing ' + field.key);
+    continue;
+  }
+  if (field.repeat ? type(val) != 'array' || length(val)>128 : type(val) != 'string') fail('Invalid field');
+  const items=field.repeat ? val : [val];
+  const parsed=[];
+  for (let item in items) {
+    if (type(item) != 'string' || !length(item) || length(item)>2048 || match(item,/[[:cntrl:]]/)) fail('Invalid ' + field.key);
+    const clear=field.clear && item == '@clear';
+    if (!clear && field.type == 'choice') {
+      if (index(field.choices,item) < 0) fail('Unknown choice');
+    } else if (!clear && field.type == 'number') {
+      if (!match(item,/^[0-9]{1,12}$/) || int(item)<field.min || int(item)>field.max) fail('Number out of range');
+    } else if (!clear && patterns[field.type] && !match(item,patterns[field.type])) fail('Invalid '+field.key);
+    if (!field.literal && substr(item,0,1)=='-') fail('Unexpected option');
+    if (field.type=='password' && index(item,'file:')==0) fail('Enter a value instead of a file reference');
+    if (clear) item='';
+    if (field.type=='sharedir' && (fs.realpath(item)!=item || fs.stat(item)?.type!='directory')) fail('Select a mounted data directory');
+    if (field.type=='file') {
+      const path='/tmp/openwrt-panel-input/'+op.package+'/'+item;
+      if (fs.realpath(path)!=path || fs.stat(path)?.type!='file') fail('Upload a file first');
+      item=(field.prefix || '')+path;
+    }
+    if (op.json) { push(parsed,field.type=='number' ? int(item) : item); continue; }
+    if (field.env) { env[field.env]=item; continue; }
+    if (field.pos || !flag && !field.literal) push(positional,item);
+    else if (field.literal) push(args,item);
+    else if (field.join || clear) push(args,flag+'='+item);
+    else push(args,flag,item);
+  }
+  if (op.json) object[field.key]=field.repeat ? parsed : parsed[0];
+}
+if (op.json) push(args,sprintf('%J',object));
+if (op.endOptions) push(args, '--');
+for(let value in positional) push(args,value);
+for(let value in (op.trailingArgs || [])) push(args,value);
+if (op.program=='p0f' && index(args,'-f')<0 && fs.stat('/etc/p0f/p0f.fp')) unshift(args,'-f','/etc/p0f/p0f.fp');
+const execute=[op.program,...args];
+if (env.IPERF3_PASSWORD) unshift(execute,'/usr/bin/env','IPERF3_PASSWORD='+env.IPERF3_PASSWORD);
+exit(system([helper,'start',job,...execute]));

@@ -1,0 +1,100 @@
+diff --git a/net/mwan3/Makefile b/net/mwan3/Makefile
+index 31a8c2d..2d9706e 100644
+--- a/net/mwan3/Makefile
++++ b/net/mwan3/Makefile
+@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=mwan3
+ PKG_VERSION:=2.12.0
+-PKG_RELEASE:=3
++PKG_RELEASE:=4
+ 
+ PKG_MAINTAINER:=Florian Eckert <fe@dev.tdt.de>
+ PKG_LICENSE:=GPL-2.0
+diff --git a/net/mwan3/files/etc/hotplug.d/iface/15-mwan3 b/net/mwan3/files/etc/hotplug.d/iface/15-mwan3
+index f2bb67c..9b39c83 100644
+--- a/net/mwan3/files/etc/hotplug.d/iface/15-mwan3
++++ b/net/mwan3/files/etc/hotplug.d/iface/15-mwan3
+@@ -1,5 +1,10 @@
+ #!/bin/sh
+ 
++if [ "${MWAN3_SHUTDOWN:-}" != 1 ] && [ -x /usr/libexec/openwrt-panel-runtime ] &&
++   /usr/libexec/openwrt-panel-runtime managed mwan3; then
++	/usr/libexec/openwrt-panel-runtime wanted mwan3 || exit 0
++fi
++
+ . /lib/functions.sh
+ . /lib/functions/network.sh
+ . /lib/mwan3/mwan3.sh
+diff --git a/net/mwan3/files/etc/hotplug.d/iface/16-mwan3-user b/net/mwan3/files/etc/hotplug.d/iface/16-mwan3-user
+index fa7315f..26d9870 100644
+--- a/net/mwan3/files/etc/hotplug.d/iface/16-mwan3-user
++++ b/net/mwan3/files/etc/hotplug.d/iface/16-mwan3-user
+@@ -1,5 +1,10 @@
+ #!/bin/sh
+ 
++if [ "${MWAN3_SHUTDOWN:-}" != 1 ] && [ -x /usr/libexec/openwrt-panel-runtime ] &&
++   /usr/libexec/openwrt-panel-runtime managed mwan3; then
++	/usr/libexec/openwrt-panel-runtime wanted mwan3 || exit 0
++fi
++
+ [ -f "/etc/mwan3.user" ] && {
+ 	. /lib/functions.sh
+ 	. /lib/mwan3/mwan3.sh
+diff --git a/utils/dockerd/Makefile b/utils/dockerd/Makefile
+index 884fb36..747e4ba 100644
+--- a/utils/dockerd/Makefile
++++ b/utils/dockerd/Makefile
+@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=dockerd
+ PKG_VERSION:=29.6.1
+-PKG_RELEASE:=1
++PKG_RELEASE:=2
+ PKG_LICENSE:=Apache-2.0
+ PKG_LICENSE_FILES:=LICENSE
+ PKG_CPE_ID:=cpe:/a:mobyproject:moby
+@@ -145,6 +145,9 @@ endef
+ define Package/dockerd/postinst
+ #!/bin/sh
+ [ -n "$$IPKG_INSTROOT" ] || {
++	# The managed firmware handles lifecycle and owned network sections in
++	# rc.common, including upgrades. The generic postinst already called it.
++	[ ! -x /usr/libexec/openwrt-panel-runtime ] || ! /usr/libexec/openwrt-panel-runtime managed dockerd || exit 0
+ 	/etc/init.d/dockerd enable
+ 	/etc/init.d/dockerd uciadd
+ 	/etc/init.d/dockerd start
+@@ -154,6 +157,7 @@ endef
+ define Package/dockerd/prerm
+ #!/bin/sh
+ [ -n "$$IPKG_INSTROOT" ] || {
++	[ ! -x /usr/libexec/openwrt-panel-runtime ] || ! /usr/libexec/openwrt-panel-runtime managed dockerd || exit 0
+ 	/etc/init.d/dockerd disable
+ 	/etc/init.d/dockerd stop
+ 	/etc/init.d/dockerd ucidel
+diff --git a/utils/watchcat/Makefile b/utils/watchcat/Makefile
+index ed5d808..88c7d43 100644
+--- a/utils/watchcat/Makefile
++++ b/utils/watchcat/Makefile
+@@ -9,7 +9,7 @@ include $(TOPDIR)/rules.mk
+ 
+ PKG_NAME:=watchcat
+ PKG_VERSION:=1
+-PKG_RELEASE:=25
++PKG_RELEASE:=26
+ 
+ PKG_MAINTAINER:=Daniel F. Dickinson <dfdpublic@wildtechgarden.ca>, Dharmik Parmar <dharmikparmar2004@yahoo.com>
+ PKG_LICENSE:=GPL-2.0
+diff --git a/utils/watchcat/files/watchcat.sh b/utils/watchcat/files/watchcat.sh
+index 87c9678..201eb97 100644
+--- a/utils/watchcat/files/watchcat.sh
++++ b/utils/watchcat/files/watchcat.sh
+@@ -272,7 +272,7 @@ watchcat_monitor_network() {
+ 					watchcat_restart_all_network
+ 				fi
+ 			fi
+-			/etc/init.d/watchcat start
++			OPENWRT_PANEL_AUTOMATIC=event /etc/init.d/watchcat start
+ 			# Optionally start a fresh failure window after the recovery action
+ 			# finishes instead of continuing to count the original outage.
+ 			if [ "$reset_failure_timer" = "1" ]; then

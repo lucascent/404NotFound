@@ -1,0 +1,41 @@
+#!/bin/sh
+# Run only the panel's package operations. Large catalogues are read through cgi-download.
+set -eu
+umask 077
+apk=/usr/bin/apk
+case "$1" in
+  catalog)
+    [ "$#" = 2 ] || exit 2
+    case "$2" in
+      available) set -- "$2" --available ;;
+      installed) set -- "$2" --installed --from system ;;
+      *) exit 2 ;;
+    esac
+    target="/tmp/openwrt-panel-$1.json"
+    shift
+    tmp=$(mktemp /tmp/openwrt-catalog.XXXXXX)
+    trap 'rm -f "$tmp"' EXIT HUP INT TERM
+    "$apk" query --fields name,version,description,installed-size,depends --format json "$@" '*' > "$tmp"
+    mv -f "$tmp" "$target"
+    ;;
+  updates) [ "$#" = 1 ] && exec "$apk" version --limit '<' ;;
+  update) [ "$#" = 1 ] && exec "$apk" update ;;
+  preview|apply)
+    [ "$#" = 3 ] || exit 2
+    phase=$1 op=$2 pkg=$3
+    case "$op" in add|del|upgrade) ;; *) exit 2 ;; esac
+    case "$pkg" in
+      /tmp/openwrt-panel-*.apk)
+        [ "$op" = add ] && echo "$pkg" | grep -Eq '^/tmp/openwrt-panel-[0-9a-f]{32}\.apk$' && [ -f "$pkg" ] || exit 2 ;;
+      -*|''|*[!A-Za-z0-9+_.-]*) exit 2 ;;
+    esac
+    set -- "$pkg"
+    # The 25.12 Flent package omits split stdlib modules used by the test runner and DNS lookup.
+    if [ "$op" = add ] && [ "$pkg" = flent ]; then
+      set -- "$pkg" python3-multiprocessing python3-decimal python3-codecs
+    fi
+    if [ "$phase" = preview ]; then exec "$apk" "$op" --simulate -- "$@"; fi
+    exec "$apk" "$op" -- "$@"
+    ;;
+  *) exit 2 ;;
+esac

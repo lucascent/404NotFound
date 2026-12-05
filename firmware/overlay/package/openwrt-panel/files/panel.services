@@ -1,0 +1,19 @@
+#!/usr/bin/ucode
+'use strict';
+import * as fs from 'fs';
+import {connect} from 'ubus';
+import {identity,status,preview,execute,withLock,outcome} from '/usr/share/openwrt-panel/openwrt-panel-service-guard.uc';
+const methods={status:{service:''},preview:{request:{}},apply:{request:{},token:'',choice:''},outcome:{token:''}};
+for(let m in keys(methods)) methods[m].ubus_rpc_session='';
+function serve() {
+	if (ARGV[0]=='list') return methods;
+	const method=ARGV[1];if (ARGV[0]!='call' || !exists(methods,method)) die('invalid');
+	const input=json(fs.stdin.read('all')), sid=input.ubus_rpc_session, b=connect(),user=identity(b,sid,'panel.services',method);
+	if (method=='status') return status(input.service,b);
+	if (method=='outcome') return outcome(input.token,sid);
+	return withLock(()=>method=='preview'?preview(input.request,b,sid):execute(input.request,input.token,input.choice,b,sid,user));
+}
+try {print(sprintf('%J\n',serve()));} catch(e) {
+	const known=['denied','unavailable','conflict','busy','invalid','stale','failed','rollback_partial','not_found'];
+	print(sprintf('%J\n',{error:e.message in known?e.message:'unavailable'}));
+}

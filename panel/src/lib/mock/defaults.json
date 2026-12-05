@@ -1,0 +1,334 @@
+{
+  "firewall": [
+    {
+      ".name": "cfg000001",
+      ".type": "defaults",
+      ".anonymous": true,
+      ".index": 0,
+      "synflood_protect": "1",
+      "input": "REJECT",
+      "output": "ACCEPT",
+      "forward": "REJECT"
+    },
+    {
+      ".name": "cfg000002",
+      ".type": "zone",
+      ".anonymous": true,
+      ".index": 1,
+      "name": "lan",
+      "network": [
+        "lan"
+      ],
+      "input": "ACCEPT",
+      "output": "ACCEPT",
+      "forward": "ACCEPT"
+    },
+    {
+      ".name": "cfg000003",
+      ".type": "zone",
+      ".anonymous": true,
+      ".index": 2,
+      "name": "wan",
+      "network": [
+        "wan",
+        "wan6"
+      ],
+      "input": "REJECT",
+      "output": "ACCEPT",
+      "forward": "REJECT",
+      "masq": "1",
+      "mtu_fix": "1"
+    },
+    {
+      ".name": "cfg000004",
+      ".type": "forwarding",
+      ".anonymous": true,
+      ".index": 3,
+      "src": "lan",
+      "dest": "wan"
+    },
+    {
+      ".name": "cfg000005",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 4,
+      "name": "Allow-DHCP-Renew",
+      "src": "wan",
+      "proto": "udp",
+      "dest_port": "68",
+      "target": "ACCEPT",
+      "family": "ipv4"
+    },
+    {
+      ".name": "cfg000006",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 5,
+      "name": "Allow-Ping",
+      "src": "wan",
+      "proto": "icmp",
+      "icmp_type": "echo-request",
+      "family": "ipv4",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg000007",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 6,
+      "name": "Allow-IGMP",
+      "src": "wan",
+      "proto": "igmp",
+      "family": "ipv4",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg000008",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 7,
+      "name": "Allow-DHCPv6",
+      "src": "wan",
+      "proto": "udp",
+      "dest_ip": "fe80::/10",
+      "dest_port": "546",
+      "family": "ipv6",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg000009",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 8,
+      "name": "Allow-MLD",
+      "src": "wan",
+      "proto": "icmp",
+      "src_ip": "fe80::/10",
+      "icmp_type": [
+        "130/0",
+        "131/0",
+        "132/0",
+        "143/0"
+      ],
+      "family": "ipv6",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg00000a",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 9,
+      "name": "Allow-ICMPv6-Input",
+      "src": "wan",
+      "proto": "icmp",
+      "icmp_type": [
+        "echo-request",
+        "echo-reply",
+        "destination-unreachable",
+        "packet-too-big",
+        "time-exceeded",
+        "bad-header",
+        "unknown-header-type",
+        "router-solicitation",
+        "neighbour-solicitation",
+        "router-advertisement",
+        "neighbour-advertisement"
+      ],
+      "limit": "1000/sec",
+      "family": "ipv6",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg00000b",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 10,
+      "name": "Allow-ICMPv6-Forward",
+      "src": "wan",
+      "dest": "*",
+      "proto": "icmp",
+      "icmp_type": [
+        "echo-request",
+        "echo-reply",
+        "destination-unreachable",
+        "packet-too-big",
+        "time-exceeded",
+        "bad-header",
+        "unknown-header-type"
+      ],
+      "limit": "1000/sec",
+      "family": "ipv6",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg00000c",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 11,
+      "name": "Allow-IPSec-ESP",
+      "src": "wan",
+      "dest": "lan",
+      "proto": "esp",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg00000d",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 12,
+      "name": "Allow-ISAKMP",
+      "src": "wan",
+      "dest": "lan",
+      "dest_port": "500",
+      "proto": "udp",
+      "target": "ACCEPT"
+    },
+    {
+      ".name": "cfg00000e",
+      ".type": "rule",
+      ".anonymous": true,
+      ".index": 13,
+      "name": "Support-UDP-Traceroute",
+      "src": "wan",
+      "dest_port": "33434:33689",
+      "proto": "udp",
+      "family": "ipv4",
+      "target": "REJECT",
+      "enabled": "0"
+    },
+    {
+      ".name": "cfg00000f",
+      ".type": "include",
+      ".anonymous": true,
+      ".index": 14,
+      "path": "/etc/firewall.user"
+    }
+  ],
+  "dhcp": [
+    {
+      ".name": "cfg000001",
+      ".type": "dnsmasq",
+      ".anonymous": true,
+      ".index": 0,
+      "domainneeded": "1",
+      "boguspriv": "1",
+      "filterwin2k": "0",
+      "localise_queries": "1",
+      "rebind_protection": "1",
+      "rebind_localhost": "1",
+      "local": "/lan/",
+      "domain": "lan",
+      "expandhosts": "1",
+      "nonegcache": "0",
+      "cachesize": "1000",
+      "authoritative": "1",
+      "readethers": "1",
+      "leasefile": "/tmp/dhcp.leases",
+      "resolvfile": "/tmp/resolv.conf.d/resolv.conf.auto",
+      "nonwildcard": "1",
+      "localservice": "1",
+      "ednspacket_max": "1232",
+      "filter_aaaa": "0",
+      "filter_a": "0"
+    },
+    {
+      ".name": "lan",
+      ".type": "dhcp",
+      ".anonymous": false,
+      ".index": 1,
+      "interface": "lan",
+      "start": "100",
+      "limit": "150",
+      "leasetime": "12h"
+    },
+    {
+      ".name": "wan",
+      ".type": "dhcp",
+      ".anonymous": false,
+      ".index": 2,
+      "interface": "wan",
+      "ignore": "1"
+    }
+  ],
+  "dropbear": [
+    {
+      ".name": "main",
+      ".type": "dropbear",
+      ".anonymous": false,
+      ".index": 0,
+      "enable": "1",
+      "PasswordAuth": "on",
+      "RootPasswordAuth": "on",
+      "Port": "22"
+    }
+  ],
+  "uhttpd": [
+    {
+      ".name": "main",
+      ".type": "uhttpd",
+      ".anonymous": false,
+      ".index": 0,
+      "listen_http": [
+        "0.0.0.0:80",
+        "[::]:80"
+      ],
+      "listen_https": [
+        "0.0.0.0:443",
+        "[::]:443"
+      ],
+      "redirect_https": "0",
+      "home": "/www",
+      "rfc1918_filter": "1",
+      "max_requests": "3",
+      "max_connections": "100",
+      "cert": "/etc/uhttpd.crt",
+      "key": "/etc/uhttpd.key",
+      "cgi_prefix": "/cgi-bin",
+      "lua_prefix": [
+        "/cgi-bin/luci=/usr/lib/lua/luci/sgi/uhttpd.lua"
+      ],
+      "script_timeout": "60",
+      "network_timeout": "30",
+      "http_keepalive": "20",
+      "tcp_keepalive": "1"
+    },
+    {
+      ".name": "defaults",
+      ".type": "cert",
+      ".anonymous": false,
+      ".index": 1,
+      "days": "397",
+      "key_type": "ec",
+      "bits": "2048",
+      "ec_curve": "P-256",
+      "country": "ZZ",
+      "state": "Somewhere",
+      "location": "Unknown",
+      "commonname": "%D"
+    }
+  ],
+  "rpcd": [
+    {
+      ".name": "cfg000001",
+      ".type": "rpcd",
+      ".anonymous": true,
+      ".index": 0,
+      "socket": "/var/run/ubus/ubus.sock",
+      "timeout": "30"
+    },
+    {
+      ".name": "cfg000002",
+      ".type": "login",
+      ".anonymous": true,
+      ".index": 1,
+      "username": "root",
+      "password": "$p$root",
+      "read": [
+        "*"
+      ],
+      "write": [
+        "*"
+      ]
+    }
+  ]
+}

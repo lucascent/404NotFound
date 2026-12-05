@@ -1,0 +1,53 @@
+{
+  "openwrt-panel-statistics": {
+    "description": "Read local RRD history and configure collection through validated settings",
+    "read": { "ubus": { "panel.statistics": ["status", "series"], "session": ["access"] } },
+    "write": { "ubus": { "panel.statistics": ["configure"] } }
+  },
+  "openwrt-panel-utility-status": {
+    "description": "Read disk, tunnel, DNS, SMB and traffic status and manage their configuration files",
+    "read": {
+      "ubus": { "file": ["exec", "list", "read", "stat"], "network.rrdns": ["lookup"], "panel.ksmbd": ["accounts"] },
+      "file": {
+        "/usr/bin/lsblk -n -J -do NAME,TRAN,ROTA,RM,VENDOR,MODEL": ["exec"],
+        "/sbin/modinfo ksmbd": ["exec"],
+        "/usr/sbin/ksmbd.mountd -V": ["exec"],
+        "/usr/sbin/https-dns-proxy -V": ["exec"],
+        "/usr/sbin/nlbw -c list": ["exec"],
+        "/usr/libexec/openwrt-panel-utility doh-status": ["exec"],
+        "/usr/libexec/openwrt-panel-utility traffic *": ["exec"],
+        "/usr/libexec/openwrt-panel-utility tunnels": ["exec"],
+        "/usr/libexec/openwrt-panel-wizard-modules status": ["exec"],
+        "/etc/ksmbd/ksmbd.conf.template": ["read"],
+        "/etc/cloudflared": ["list"],
+        "/var/log/cloudflared.log": ["read"],
+        "/tmp/log/cloudflared.log": ["read"]
+      }
+    },
+    "write": {
+      "ubus": { "file": ["exec", "read", "write", "list", "stat", "remove"], "panel.ksmbd": ["add", "password", "remove"] },
+      "cgi-io": ["upload", "download"],
+      "file": {
+        "/usr/sbin/nlbw -c commit": ["exec"],
+        "/usr/libexec/openwrt-panel-wizard-modules set *": ["exec"],
+        "/etc/ksmbd/ksmbd.conf.template": ["write"],
+        "/etc/cloudflared/*": ["read", "write", "list"]
+      }
+    }
+  },
+  "openwrt-panel-filebrowser": {
+    "description": "Administrator access to browse, transfer and remove router files",
+    "write": {
+      "ubus": { "file": ["list", "stat", "remove"] },
+      "cgi-io": ["upload", "download"],
+      "file": { "/": ["list"], "/*": ["list", "read", "write"] }
+    }
+  },
+  "openwrt-panel-poweroff": {
+    "description": "Power off this router",
+    "write": {
+      "ubus": { "file": ["exec"] },
+      "file": { "/sbin/poweroff": ["exec"] }
+    }
+  }
+}

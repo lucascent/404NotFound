@@ -1,0 +1,55 @@
+#!/bin/sh
+# The stock OpenWrt service concatenates conf_inc after processing all conf sections.
+set -eu
+umask 077
+pkg=$1 mode=$2
+case "$pkg:$mode" in frpc:native|frps:native|frpc:uci|frps:uci|frpc:status|frps:status) ;; *) exit 2;; esac
+if [ "$mode" != status ] && [ "${OPENWRT_PANEL_GUARD_ACTIVE:-}" != 1 ]; then
+  exec /usr/libexec/openwrt-panel-guarded-helper frp "$@"
+fi
+file=/etc/openwrt-panel/$pkg.json
+config=/etc/config/$pkg
+previous=/etc/openwrt-panel/$pkg.previous
+if [ "$mode" = status ]; then
+  if [ -f "$previous" ]; then echo '原生 JSON 配置'; else echo 'OpenWrt UCI 配置'; fi
+  exit 0
+fi
+mkdir -p /etc/openwrt-panel /tmp/openwrt-panel-jobs
+exec 9>"/tmp/openwrt-panel-jobs/frp-$pkg.lock"; flock -x 9
+[ -f "$config" ] || exit 1
+[ -z "$(uci -q changes "$pkg")" ] || { echo '请先应用 UCI 更改。' >&2; exit 1; }
+work=$(mktemp -d "/etc/config/.panel-frp-XXXXXX")
+trap 'rm -rf "$work"' EXIT
+tmp=$work/next
+cp -p "$config" "$work/original"
+if [ -f "$previous" ]; then cp -p "$previous" "$work/previous"; fi
+was_running=0
+"/etc/init.d/$pkg" running && was_running=1
+if [ "$mode" = native ]; then
+  "$pkg" verify -c "$file" || exit 1
+  if [ ! -f "$previous" ]; then
+    # Preserve init options such as run user, group and respawn. All other sections remain in the backup.
+    uci export "$pkg" | awk -v path="$file" '
+      /^config / {inside=($2=="init"); if(inside) n++}
+      inside && !/^[[:space:]]*(option|list) conf_inc / {print}
+      END {if(!n) print "config init"; print "\tlist conf_inc " path}
+    ' > "$tmp"
+    cp -p "$config" "$previous.tmp" && mv "$previous.tmp" "$previous"
+    chmod 0600 "$tmp"; mv -f "$tmp" "$config"
+  fi
+else
+  [ -f "$previous" ] || exit 0
+  cp -p "$previous" "$tmp"; mv -f "$tmp" "$config"; rm -f "$previous"
+fi
+if [ "$was_running" = 1 ]; then
+  applied=$(sha256sum "$config")
+  if ! "/etc/init.d/$pkg" restart; then
+    # An external editor may have intervened during the restart.
+    if [ "$(sha256sum "$config")" = "$applied" ]; then
+      mv -f "$work/original" "$config"
+      if [ -f "$work/previous" ]; then mv -f "$work/previous" "$previous"; else rm -f "$previous"; fi
+      "/etc/init.d/$pkg" restart || exit 1
+    fi
+    exit 1
+  fi
+fi

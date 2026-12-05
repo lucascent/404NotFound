@@ -1,0 +1,37 @@
+# Factory inventory for the x86/64 and armsr/armv8 images. Columns are id | packages | optional init services.
+# Only scripts present in the finished image become managed. Later installations keep upstream defaults.
+hd-idle|hd-idle lsblk|hd-idle
+cloudflared|cloudflared|cloudflared
+watchcat|watchcat|watchcat
+https-dns-proxy|https-dns-proxy|https-dns-proxy
+ksmbd|ksmbd-server|ksmbd wsdd2
+samba|samba4-server shadow-useradd|samba4 avahi-daemon
+zerotier|zerotier|zerotier
+sqm|sqm-scripts|sqm
+turboacc|luci-app-turboacc|turboacc
+upnp|miniupnpd-nftables|miniupnpd
+mosdns|luci-app-mosdns mosdns|mosdns
+mwan3|mwan3|mwan3
+lldpd|lldpd|lldpd
+tcpdump|tcpdump|
+homeproxy|luci-app-homeproxy sing-box|homeproxy sing-box
+openclash|luci-app-openclash openclash-core-mihomo|openclash
+frp|frpc frps|frpc frps
+lucky|lucky|lucky
+tailscale|tailscale|tailscale
+adguardhome|adguardhome|adguardhome
+iperf3|iperf3|
+netifyd|netifyd|netifyd
+qosify|qosify|qosify
+wireguard|wireguard-tools|
+flent|flent python3-multiprocessing python3-decimal python3-codecs|netserver
+wakeonlan|wakeonlan|
+banip|banip|banip
+ddns|ddns-scripts|ddns
+p0f|p0f|
+internet-detector|internet-detector internet-detector-mod-email internet-detector-mod-telegram internet-detector-mod-modem-restart mailsend modemmanager curl|internet-detector
+suricata|suricata|
+docker|docker dockerd|dockerd
+ttyd|ttyd|ttyd
+core|openwrt-panel openwrt-panel-diskman openwrt-panel-plugin-ui openwrt-panel-dns dnsmasq-full nlbwmon rpcd-mod-rrdns ucode-mod-zlib mtr-json|
+statistics|collectd rrdtool1 collectd-mod-rrdtool collectd-mod-cpu collectd-mod-memory collectd-mod-load collectd-mod-interface collectd-mod-ping|

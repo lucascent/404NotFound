@@ -1,0 +1,9 @@
+# Runs only from a booted image, after preinit has extracted any retained settings.
+panel_history_mark_firstboot() {
+	[ -f /etc/uci-defaults/zz-panel-history ] || return 0
+	[ ! -f /sysupgrade.tgz ] && [ ! -f /tmp/sysupgrade.tar ] || return 0
+	: > /tmp/.panel-history-firstboot
+}
+boot_hook_add preinit_main panel_history_mark_firstboot
+boot_hook_add initramfs panel_history_mark_firstboot
+

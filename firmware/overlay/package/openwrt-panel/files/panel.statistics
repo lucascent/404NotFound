@@ -1,0 +1,227 @@
+#!/usr/bin/ucode
+'use strict';
+
+import * as fs from 'fs';
+import * as uci from 'uci';
+import * as ubus from 'ubus';
+
+const methods = {
+	status: {},
+	series: { metric: '', period: '', source: '' },
+	configure: { revision: '', enabled: true, storage: '', targets: [] },
+};
+const spans = { '2h': 7200, '1d': 86400, '7d': 604800, '30d': 2592000 };
+const storage = { disk: '/srv/collectd/rrd', ram: '/tmp/rrd' };
+const x86Disk = index(fs.readfile('/etc/openwrt_release') || '', "DISTRIB_TARGET='x86/64'") >= 0;
+const defaults = {
+	cpu: { ReportByCpu: '0', ReportByState: '0', ValuesPercentage: '1' },
+	load: {}, memory: { ValuesAbsolute: '1', ValuesPercentage: '0' },
+	interface: { IgnoreSelected: '1', Interface: ['lo'] },
+	rrdtool: { DataDir: x86Disk ? storage.disk : storage.ram, RRARows: '300', RRASingle: '1',
+		RRATimespan: ['7200', '86400', '604800', '2592000'], CacheTimeout: '30', CacheFlush: '120' },
+	ping: { Interval: '10', enable: '0' },
+};
+function reply(data) { print(sprintf('%J\n', data)); exit(0); }
+if (ARGV[0] == 'list') reply(methods);
+const firstboot = ARGV[0] == 'init';
+const method = ARGV[1];
+if (!firstboot && (ARGV[0] != 'call' || !exists(methods, method))) exit(3);
+const input = firstboot ? {} : json(fs.stdin.read('all') || '{}');
+const ready = fs.access('/usr/bin/rrdtool', 'x') && fs.access('/usr/sbin/collectd', 'x') &&
+	!length(filter(keys(defaults), key => !fs.access('/usr/lib/collectd/' + key + '.so', 'r')));
+if (!ready) reply({ installed: false, error: method == 'status' || firstboot ? null : 'missing' });
+
+const changing = firstboot || method == 'configure';
+let lock, privateDir;
+if (changing) {
+	if (!fs.stat('/var/run')) fs.mkdir('/var/run', 0755);
+	lock = fs.open('/var/run/openwrt-panel-statistics.lock', 'a', 0600);
+	if (!lock || !lock.lock('x')) { if (firstboot) exit(1); reply({ error: 'busy' }); }
+}
+function finish(data) {
+	if (privateDir) { fs.unlink(privateDir + '/collectd'); fs.rmdir(privateDir); }
+	if (firstboot && data.error) exit(1);
+	reply(data);
+}
+if (changing) {
+	privateDir = fs.mkdtemp('/tmp/panel-statistics-XXXXXX');
+	if (!privateDir) finish({ error: 'write' });
+}
+// Read committed settings and isolate this transaction from another UCI session.
+const cfg = uci.cursor('/etc/config', privateDir || '/var/empty');
+function get(section, option) { return cfg.get('collectd', section, option); }
+function set(section, option, value) {
+	if (!cfg.set('collectd', section, option, value)) finish({ error: 'write' });
+}
+function checksum() {
+	const pipe = fs.popen('/bin/busybox sha256sum /etc/config/collectd', 'r');
+	if (!pipe) return null;
+	const text = pipe.read('all');
+	return pipe.close() == 0 ? split(text, ' ')[0] : null;
+}
+const alternate = get('globals', 'alt_config_file');
+const external = alternate && fs.stat(alternate);
+let customized = false;
+cfg.foreach('collectd', 'plugin', () => { customized = true; });
+const managed = get('globals', 'openwrt_panel_history') == '1';
+const writable = !external && (managed || !customized);
+function initialize() {
+	// Preserve another installation's native or hand-written collection policy.
+	if (managed || !writable) return;
+	if (!cfg.get('collectd', 'globals') && !cfg.set('collectd', 'globals', 'globals')) finish({ error: 'write' });
+	if (!get('globals', 'Hostname')) set('globals', 'Hostname', 'router');
+	for (let key, options in defaults) {
+		if (!cfg.set('collectd', key, 'plugin')) finish({ error: 'write' });
+		set(key, 'enable', '1');
+		for (let option, value in options) set(key, option, value);
+	}
+	set('globals', 'openwrt_panel_history', '1');
+}
+function service(action) {
+	// rpcd expects a single JSON response, including when the init script fails.
+	return system('/etc/init.d/collectd ' + action + ' </dev/null >/dev/null 2>&1') == 0;
+}
+if (firstboot) {
+	initialize();
+	if (!managed && writable) {
+		if (!service('enable')) finish({ error: 'reload' });
+		if (!cfg.commit('collectd')) finish({ error: 'write' });
+		// A live package install may encounter the stock daemon already running.
+		const bus = ubus.connect();
+		const instances = bus && bus.call('service', 'list', { name: 'collectd' });
+		if (length(filter(values(instances?.collectd?.instances || {}), instance => instance.running)) &&
+			!service('restart')) finish({ error: 'reload' });
+	}
+	finish({});
+}
+function safeName(name) {
+	return type(name) == 'string' && name != '.' && name != '..' && match(name, /^[A-Za-z0-9_.:@-]{1,253}$/);
+}
+function validTarget(name) {
+	if (!safeName(name)) return false;
+	if (iptoarr(name)) return true;
+	if (match(name, /^[0-9.]+$/)) return false;
+	const bare = substr(name, -1) == '.' ? substr(name, 0, length(name) - 1) : name;
+	for (let label in split(bare, '.'))
+		if (!match(label, /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/)) return false;
+	return true;
+}
+const directory = get('rrdtool', 'DataDir') || storage.ram;
+const host = get('globals', 'Hostname') || trim(fs.readfile('/proc/sys/kernel/hostname') || '');
+const hostDir = safeName(host) ? directory + '/' + host : null;
+const hosts = get('ping', 'Host');
+const targets = type(hosts) == 'array' ? hosts : hosts ? [hosts] : [];
+const revision = changing || method == 'status' ? checksum() : null;
+if (method == 'configure') {
+	if (!revision || input.revision != revision) finish({ error: 'changed' });
+	if (!writable) finish({ error: 'external' });
+	if (type(input.enabled) != 'bool' || !exists(storage, input.storage) && input.storage != 'keep' ||
+		type(input.targets) != 'array' || length(input.targets) > 8 ||
+		length(filter(input.targets, t => !validTarget(t)))) finish({ error: 'invalid' });
+	initialize();
+	set('rrdtool', 'enable', input.enabled ? '1' : '0');
+	if (exists(storage, input.storage)) set('rrdtool', 'DataDir', storage[input.storage]);
+	const unique = uniq(input.targets);
+	if (length(unique)) set('ping', 'Host', unique);
+	else if (get('ping', 'Host') != null && !cfg.delete('collectd', 'ping', 'Host')) finish({ error: 'write' });
+	set('ping', 'enable', input.enabled && length(unique) ? '1' : '0');
+	if (!cfg.commit('collectd')) finish({ error: 'write' });
+	// An additional plugin or included configuration may also need the daemon.
+	let otherClients = false;
+	cfg.foreach('collectd', 'plugin', p => {
+		if (p.enable == '1' && !exists(defaults, p['.name'])) otherClients = true;
+	});
+	const includes = get('globals', 'Include') || '/tmp/collectd.d';
+	otherClients ||= fs.stat(includes)?.type == 'file' || length(fs.lsdir(includes) || []);
+	if (input.enabled) {
+		if (!service('enable') || !service('restart')) finish({ error: 'reload' });
+	} else if (otherClients) {
+		if (!service('reload')) finish({ error: 'reload' });
+	} else if (!service('stop') || !service('disable')) {
+		finish({ error: 'reload' });
+	}
+	finish({});
+}
+if (method == 'status') {
+	const bus = ubus.connect();
+	const wan = bus && bus.call('network.interface.wan', 'status', {});
+	let wanDevice = wan?.l3_device || wan?.device;
+	if (!wanDevice && bus) {
+		const network = bus.call('network.interface', 'dump', {});
+		let best = null;
+		for (let iface in network?.interface || []) {
+			if (!iface.up || !(iface.l3_device || iface.device)) continue;
+			for (let route in iface.route || []) {
+				if (route.mask != 0 || !(route.target in ['0.0.0.0', '::'])) continue;
+				const priority = (route.target == '::' ? 4294967296 : 0) + int(route.metric || 0);
+				if (best == null || priority < best) { best = priority; wanDevice = iface.l3_device || iface.device; }
+			}
+		}
+	}
+	const instances = bus && bus.call('service', 'list', { name: 'collectd' });
+	const entries = hostDir ? (fs.lsdir(hostDir) || []) : [];
+	const interfaces = sort(map(filter(entries, item => match(item, /^interface-/)), item => substr(item, 10)));
+	let probes = [];
+	for (let item in (hostDir ? fs.lsdir(hostDir + '/ping') || [] : [])) {
+		const found = match(item, /^ping(_droprate)?-(.+)\.rrd$/);
+		if (found && safeName(found[2])) push(probes, found[2]);
+	}
+	sort(probes);
+	finish({ installed: true, writable: !!writable, enabled: get('rrdtool', 'enable') == '1',
+		running: !!length(filter(values(instances?.collectd?.instances || {}), instance => instance.running)),
+		storage: directory == storage.disk ? 'disk' : directory == storage.ram ? 'ram' : 'keep',
+		directory, targets, probes: uniq([...targets, ...probes]), interfaces, wan: wanDevice, revision });
+}
+
+if (!exists(spans, input.period)) finish({ error: 'invalid' });
+let source = input.source || '', file, factor = 1;
+switch (input.metric) {
+case 'cpu': file = 'cpu/percent-active.rrd'; break;
+case 'memory': file = 'memory/memory-used.rrd'; break;
+case 'load': file = 'load/load.rrd'; break;
+case 'bandwidth':
+	if (!safeName(source)) finish({ error: 'invalid' });
+	file = 'interface-' + source + '/if_octets.rrd'; break;
+case 'latency': case 'loss':
+	if (!safeName(source)) finish({ error: 'invalid' });
+	file = 'ping/' + (input.metric == 'loss' ? 'ping_droprate-' : 'ping-') + source + '.rrd';
+	if (input.metric == 'loss') factor = 100;
+	break;
+default: finish({ error: 'invalid' });
+}
+const root = hostDir && fs.realpath(hostDir);
+const path = root && fs.realpath(root + '/' + file);
+if (!path || index(path, root + '/') != 0 || fs.stat(path)?.type != 'file')
+	finish({ rows: [], columns: [] });
+const end = time(), span = spans[input.period], start = end - span;
+const step = int(span / 240);
+// This is a discovered RRD path. Quote even existing custom DataDirs containing spaces.
+const quoted = "'" + replace(path, /'/g, "'\\''") + "'";
+const reader = fs.popen(sprintf("LC_ALL=C /usr/bin/rrdtool fetch %s AVERAGE -s %d -e %d -r %d 2>/dev/null", quoted, start, end, step), 'r');
+if (!reader) finish({ error: 'read' });
+let columns = [], rows = [], line, bucket = null, totals, counts, timestamp;
+function emit() {
+	if (bucket != null) push(rows, [timestamp, ...map(totals, (sum, i) => counts[i] ? sum / counts[i] : null)]);
+}
+while ((line = reader.read('line')) != null) {
+	const fields = split(trim(line), /[ \t]+/);
+	if (!length(fields) || !length(fields[0])) continue;
+	if (!match(fields[0], /^[0-9]+:$/)) { if (!length(columns)) columns = fields[0] == 'timestamp' ? slice(fields, 1) : fields; continue; }
+	const t = int(fields[0]);
+	if (t <= start || t > end || length(fields) != length(columns) + 1) continue;
+	const next = int((t - start - 1) / step);
+	if (next != bucket) {
+		emit(); bucket = next;
+		totals = map(columns, () => 0); counts = map(columns, () => 0);
+	}
+	timestamp = t;
+	for (let i = 0; i < length(columns); i++) {
+		const v = +fields[i + 1];
+		if (v == v && match(fields[i + 1], /^[-+]?[0-9.]+([eE][-+]?[0-9]+)?$/)) {
+			totals[i] += v * factor; counts[i]++;
+		}
+	}
+}
+emit();
+if (reader.close() != 0) finish({ error: 'read' });
+finish({ rows, columns });

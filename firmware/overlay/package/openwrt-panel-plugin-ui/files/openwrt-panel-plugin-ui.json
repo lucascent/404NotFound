@@ -1,0 +1,10 @@
+{
+  "openwrt-panel-plugin-ui": {
+    "description": "Open the upstream administrative consoles for installed plugins",
+    "read": {
+      "cgi-io": ["exec"],
+      "file": { "/usr/libexec/luci-peeraddr": ["exec"] }
+    },
+    "write": { "panel-plugin-ui": { "console": ["open"] } }
+  }
+}

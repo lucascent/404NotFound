@@ -1,0 +1,71 @@
+#!/bin/sh
+set -eu
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+action=${1:-}; shift
+case "$action" in
+  queues)
+    [ "$#" = 0 ] || exit 2
+    for state in /var/run/sqm/*.state; do
+      [ ! -f "$state" ] || basename "$state" .state
+    done
+    exit 0;;
+  sqm-help)
+    [ "$#" = 0 ] || exit 2
+    for script in /usr/lib/sqm/*.qos; do
+      [ -f "$script" ] || continue
+      basename "$script"
+      [ ! -f "$script.help" ] || cat "$script.help"
+    done
+    exit 0;;
+esac
+[ "$#" = 1 ] || exit 2
+iface=$1
+case "$iface" in ''|[-.]*|*[!A-Za-z0-9_.:@-]*) exit 2;; esac
+case "$action" in
+  tc) exec tc -s -d qdisc show dev "$iface";;
+  sqm-start|sqm-stop) exec /usr/lib/sqm/run.sh "${action#sqm-}" "$iface";;
+  sqm-log)
+    found=0
+    for f in "/var/run/sqm/$iface.start-sqm.log" "/var/run/sqm/$iface.stop-sqm.log"; do
+      if [ -f "$f" ]; then found=1; tail -n 120 "$f"; fi
+    done
+    [ "$found" = 1 ] || echo 'No debug log recorded.'
+    exit 0;;
+  mwan-*) ;;
+  *) exit 2;;
+esac
+# The netifd shell libraries use unset optional variables.
+set +u
+. /lib/functions.sh
+. /lib/functions/network.sh
+config_load mwan3
+config_get kind "$iface" TYPE
+[ "$kind" = interface ] || { echo 'Unknown mwan3 interface' >&2; exit 2; }
+config_get family "$iface" family ipv4
+ipflag=-4; pingbin=ping
+[ "$family" != ipv6 ] || { ipflag=-6; pingbin=ping6; }
+probe() {
+  case "$1" in ''|-*|*[!A-Za-z0-9.:_%-]*) return 2;; esac
+  mwan3 use "$iface" "$pingbin" -c 3 -W 2 "$1"
+}
+case "$action" in
+  mwan-gateway)
+    if [ "$family" = ipv6 ]; then network_get_gateway6 gw "$iface" || network_get_gateway6 gw "${iface}_6"
+    else network_get_gateway gw "$iface" || network_get_gateway gw "${iface}_4"; fi
+    probe "$gw";;
+  mwan-tracking)
+    config_get targets "$iface" track_ip
+    [ -n "$targets" ] || { echo 'No tracking targets configured.'; exit 0; }
+    status=0
+    for target in $targets; do probe "$target" || status=1; done
+    exit "$status";;
+  mwan-routes|mwan-rules)
+    index=0; table=0
+    index_interface() { index=$((index+1)); if [ "$1" = "$iface" ]; then table=$index; fi; }
+    config_foreach index_interface interface
+    [ "$table" -gt 0 ] || exit 1
+    if [ "$action" = mwan-routes ]; then exec ip "$ipflag" route show table "$table"; fi
+    ip "$ipflag" rule show | awk -v i="$table" '$1==1000+i ":" || $1==2000+i ":" || $1==3000+i ":"';;
+  *) exit 2;;
+esac

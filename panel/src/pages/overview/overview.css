@@ -1,0 +1,409 @@
+/* 概览 (pages/overview/). Tile content adapts to the tile's width through the same breakpoints
+   as the grid (1180, 860, 560); no container queries. */
+
+/* Between 1180 and 860 the grid has six columns. The overview maps its narrow and wide tiles to a
+   third and two thirds there, so 4+8 and 4+4+4 rows still close up. */
+@media (max-width: 1180px) and (min-width: 861px) {
+  .bento.ov > .tile[data-span="4"] { grid-column: span 2; }
+  .bento.ov > .tile[data-span="8"] { grid-column: span 4; }
+}
+
+/* A tile being removed shrinks a little as its glass fades, then the others slide in. */
+.bento.ov > .tile[data-leaving] {
+  --presence: 0;
+  scale: .96;
+  pointer-events: none;
+  transition: --presence .22s var(--ease), scale .22s var(--ease);
+}
+.bento.ov > .tile[data-leaving] > * { opacity: 0; transition: opacity .18s var(--ease); }
+
+/* The width handle: a tile's right edge while arranging, dragged (or moved with the arrow keys)
+   through the widths its type allows. A pill marks it; the strip around it takes the pointer, from
+   under the header to above the rounded corner. Below 860 every tile is a full row: no handle. */
+.bento.ov > .tile > .tile__resize {
+  position: absolute;
+  z-index: 2;
+  top: 56px;
+  bottom: 32px;
+  right: 0;
+  width: 24px;
+  display: grid;
+  place-items: center end;
+  padding-right: 5px;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+.tile__resize::before {
+  content: "";
+  width: 4px;
+  height: min(40px, 100%);
+  border-radius: 2px;
+  background: rgb(var(--ink) / .24);
+  transition: background-color var(--t-fast) var(--ease), height var(--t) var(--settle);
+}
+@media (hover: hover) {
+  .tile__resize:hover::before { height: min(56px, 100%); background: rgb(var(--ink) / .5); }
+}
+.tile__resize:focus-visible::before { outline: 2px solid rgb(var(--link)); outline-offset: 3px; }
+.tile[data-resizing] > .tile__resize::before { height: min(56px, 100%); background: rgb(var(--link)); }
+/* Held while dragging, wherever the pointer wanders. */
+html:has(.bento[data-resizing]) * { cursor: ew-resize !important; }
+/* The edit bar's hint only where there is room for it beside four buttons. */
+@media (max-width: 1180px) {
+  .arrange-bar__hint { display: none; }
+  .arrange-bar:has(.arrange-bar__hint) .savebar__row { justify-content: flex-end; padding-left: 7px; }
+}
+@media (max-width: 860px) {
+  .bento.ov > .tile > .tile__resize { display: none; }
+}
+
+.ov-inline { display: inline-flex; align-items: center; gap: 8px; }
+.hero-num[data-tone="danger"], [data-tone="danger"] > .ov-figure__value { color: rgb(255 69 58); }
+.ov-hero-note { margin-left: 10px; font: 500 12.5px/1 var(--font); letter-spacing: 0; color: rgb(var(--ink-3)); }
+.meter[data-tone="danger"] .meter__track i { background: linear-gradient(90deg, rgb(255 149 0), rgb(255 69 58)); }
+.meter[data-tone="danger"] .meter__value { color: rgb(var(--danger)); }
+small[data-tone="danger"] { margin-left: 8px; font-size: 12px; color: rgb(var(--danger)); }
+.badge--warn { color: rgb(166 98 0); background: rgb(255 159 10 / .16); }
+.glass[data-polarity="dark"] .badge--warn { color: rgb(255 204 112); }
+
+/* Trend lines. */
+.spark { display: block; width: 100%; height: 32px; overflow: visible; }
+.spark__line { fill: none; stroke: rgb(var(--link)); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.spark__area { fill: rgb(var(--link) / .1); stroke: none; }
+.ov-spark-wide { height: 40px; margin: 2px 0 14px; }
+
+/* 关键指标: figures in wells, as many columns as there is room for. */
+.ov-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+.ov-figure {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px 10px;
+  border-radius: 16px;
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a));
+}
+.ov-figure__label { font-size: 12.5px; color: rgb(var(--ink-2)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-figure__value {
+  font: 300 26px/1.1 var(--font-card);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-figure__value small { margin-left: 3px; font-size: 12.5px; font-family: var(--font); color: rgb(var(--ink-3)); }
+.ov-figure .spark { height: 26px; margin-top: 4px; }
+@media (max-width: 560px) {
+  .ov-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  /* An odd one out (7 figures) takes the last row whole rather than leaving a hole. */
+  .ov-figure:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ov-figure__value { font-size: 22px; }
+}
+
+/* 处理器: the total and its trend, the details, and a glass tube of liquid per core (liquid.js).
+   A few cores' tubes stand beside the total, as tall as it, with the details below; with room
+   they stand beside everything, like test tubes in a rack. Many cores make a band below. */
+.ov-cpu {
+  --tube-w: 30px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "total" "rows" "cores";
+  gap: 4px 24px;
+}
+.ov-cpu__total { grid-area: total; min-width: 0; }
+.ov-cpu__total .hero-num { margin-bottom: 2px; }
+.ov-cpu__rows { grid-area: rows; min-width: 0; }
+.ov-cpu .rows { margin-top: 0; }
+.ov-cpu[data-cores="few"] { --tube-w: 42px; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "total cores" "rows rows"; }
+.tile:is([data-span="6"], [data-span="7"], [data-span="8"], [data-span="12"]) .ov-cpu[data-cores="few"],
+.tile:is([data-span="7"], [data-span="8"], [data-span="12"]) .ov-cpu[data-cores="some"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "total cores" "rows cores";
+}
+.tile:is([data-span="7"], [data-span="8"], [data-span="12"]) .ov-cpu[data-cores="many"] {
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 1.4fr);
+  grid-template-areas: "total rows" "cores cores";
+  align-items: end;
+}
+/* A phone has room beside the details for a few tubes only. */
+@media (max-width: 560px) {
+  .tile[data-span] .ov-cpu:is([data-cores="some"], [data-cores="many"]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "total" "rows" "cores"; }
+}
+
+/* The tubes: a band of equal columns below, or a row of fixed-width tubes filling the height
+   beside. */
+.ov-cores {
+  grid-area: cores;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 12px 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ov-cpu[data-cores="few"] .ov-cores,
+.tile:is([data-span="7"], [data-span="8"], [data-span="12"]) .ov-cpu[data-cores="some"] .ov-cores {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--tube-w);
+  gap: 10px;
+  margin: 6px 0 0;
+}
+@media (max-width: 560px) {
+  .tile[data-span] .ov-cpu[data-cores="some"] .ov-cores { grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); grid-auto-flow: row; gap: 12px 8px; margin-top: 14px; }
+}
+.ov-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--ink-2));
+  /* The liquid's colour (liquid.js sets the tone); the tube's paths read it as currentColor. */
+  --liquid: var(--accent-glow);
+}
+.ov-core[data-tone="warm"] { --liquid: 255 178 74; }
+.ov-core[data-tone="hot"] { --liquid: 255 94 84; }
+.ov-core__tube {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 44px;
+  min-height: 92px;
+  overflow: hidden;
+  border-radius: 13px;
+  color: rgb(var(--liquid));
+  background:
+    linear-gradient(90deg, rgb(var(--ink) / .04), rgb(var(--ink) / .1) 42%, rgb(var(--ink) / .05) 78%, rgb(var(--ink) / .09)),
+    rgb(var(--ink) / .03);
+  box-shadow:
+    inset 0 1px 2px rgb(var(--sh) / .22),
+    inset 0 0 0 1px rgb(var(--ink) / .07),
+    0 0 0 0 rgb(var(--liquid) / 0);
+  transition: color .9s var(--ease), box-shadow .9s var(--ease);
+}
+/* A hot core glows through its glass. */
+.ov-core[data-tone="hot"] .ov-core__tube {
+  box-shadow:
+    inset 0 1px 2px rgb(var(--sh) / .22),
+    inset 0 0 0 1px rgb(var(--liquid) / .35),
+    0 6px 22px -8px rgb(var(--liquid) / .75);
+}
+/* The glass in front of the liquid: a long highlight down the left and a rim of light at the top. */
+.ov-core__tube::after {
+  content: "";
+  position: absolute;
+  inset: 6px auto 8px 17%;
+  width: 15%;
+  border-radius: 99px;
+  background: linear-gradient(180deg, rgb(255 255 255 / .34), rgb(255 255 255 / .08) 55%, rgb(255 255 255 / 0));
+  pointer-events: none;
+}
+.ov-core__tube::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16);
+  pointer-events: none;
+}
+.ov-core__tube svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ov-core__top { stop-color: color-mix(in srgb, currentColor 84%, white); stop-opacity: 1; }
+.ov-core__deep { stop-color: currentColor; stop-opacity: .78; }
+.ov-core__surface {
+  fill: none;
+  stroke: color-mix(in srgb, currentColor 35%, white);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: .85;
+}
+.ov-core__bubbles circle { fill: rgb(255 255 255 / .75); }
+.ov-core__value { min-height: 1.3em; color: rgb(var(--ink-2)); transition: color .9s var(--ease); }
+.ov-core[data-tone="hot"] .ov-core__value { color: rgb(var(--liquid)); }
+.ov-core__mhz { margin-top: -3px; font-size: 10.5px; color: rgb(var(--ink-3)); }
+/* A band of many cores: shorter tubes. */
+.ov-cpu:is([data-cores="some"], [data-cores="many"]) .ov-core__tube { min-height: 84px; }
+
+/* 网口: a card per port with its socket and link light. */
+/* Centred as a group: a few ports don't leave empty columns on the right. */
+.ov-ports { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 200px)); justify-content: center; gap: 10px; padding: 0; list-style: none; }
+.ov-port { display: grid; align-content: start; gap: 4px; padding: 12px 14px; }
+.ov-port__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.ov-port__name { font: 500 14px/1.2 var(--font-mono); }
+.ov-port__role {
+  height: 20px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: .04em;
+  color: rgb(var(--ink-2));
+  background: rgb(var(--ink) / .07);
+}
+.ov-port__role[data-role="WAN"] { color: rgb(var(--link)); background: rgb(var(--accent) / .14); }
+.ov-port__speed { font-size: 13px; color: rgb(var(--ink-2)); }
+.ov-port[data-up] .ov-port__speed { color: rgb(var(--ink)); font-weight: 500; }
+.ov-port__speed small { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: rgb(var(--ink-3)); }
+.ov-port__rates { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11.5px; font-variant-numeric: tabular-nums; color: rgb(var(--ink-3)); }
+.ov-port:not([data-up]) .ov-socket { opacity: .55; }
+.ov-socket { width: 38px; height: 34px; flex: none; }
+.ov-socket__body { fill: rgb(var(--ink) / .13); stroke: rgb(var(--ink) / .42); stroke-width: 1.2; }
+.ov-socket__shine { stroke: rgb(var(--ink) / .18); stroke-width: 1; stroke-linecap: round; }
+.ov-socket__hole { fill: rgb(8 10 14 / .72); stroke: rgb(var(--ink) / .3); stroke-width: 1; stroke-linejoin: round; }
+.ov-socket__edge { fill: none; stroke: rgb(var(--ink) / .1); stroke-width: 1; }
+.ov-socket__pins { stroke: rgb(214 176 92); stroke-width: 1.1; }
+.ov-socket__led { fill: rgb(var(--ink) / .16); }
+.ov-socket[data-up] .ov-socket__led:not(.ov-socket__led--act) { fill: rgb(52 199 89); filter: drop-shadow(0 0 2px rgb(52 199 89 / .8)); }
+.ov-socket[data-active] .ov-socket__led--act { fill: rgb(255 176 32); filter: drop-shadow(0 0 2px rgb(255 176 32 / .8)); animation: ov-port-blink 1.1s steps(1, end) infinite; }
+@keyframes ov-port-blink { 50% { fill: rgb(var(--ink) / .16); filter: none; } }
+@media (prefers-reduced-motion: reduce) { .ov-socket[data-active] .ov-socket__led--act { animation: none; } }
+
+/* Lines of a list: a name, a value at the right, a trend under them (延迟, 多线路). */
+.ov-lines { display: grid; gap: 12px; padding: 0; list-style: none; }
+.ov-line__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.ov-line__name { font-weight: 500; font-size: 14px; overflow-wrap: anywhere; }
+.ov-line__value { flex: none; font-variant-numeric: tabular-nums; font-size: 14px; }
+.ov-line--row { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid rgb(var(--hairline)); }
+.ov-line--row:last-child { padding-bottom: 0; border-bottom: 0; }
+.ov-line--row .status { padding: 0; background: none; font-size: 14px; }
+.ov-line__meta { flex: 1; min-width: 0; font-size: 12.5px; color: rgb(var(--ink-3)); }
+/* 多线路: each line with its latency over the last ten minutes. */
+.ov-mwan__line { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid rgb(var(--hairline)); }
+.ov-mwan__line:last-child { padding-bottom: 0; border-bottom: 0; }
+.ov-mwan__line .ov-line--row { padding-bottom: 0; border-bottom: 0; }
+.ov-mwan__spark { height: 28px; }
+
+/* 组网. */
+.ov-vpns { display: grid; gap: 14px; }
+.ov-vpn + .ov-vpn { padding-top: 14px; border-top: 1px solid rgb(var(--hairline)); }
+.ov-vpn__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ov-vpn__head .status { padding: 0; background: none; font-weight: 500; }
+.ov-vpn__peers { display: grid; gap: 4px; margin-top: 8px; padding: 0; list-style: none; font-size: 13px; }
+.ov-vpn__peers li { display: flex; justify-content: space-between; gap: 12px; }
+.ov-vpn__ip { margin-top: 6px; font-size: 13px; }
+
+/* 蜂窝网络. */
+.ov-modem { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ov-modem .bars { height: 18px; gap: 3px; }
+.ov-modem .bars i { width: 5px; }
+.ov-modem .bars i:nth-child(1) { height: 6px; }
+.ov-modem .bars i:nth-child(2) { height: 10px; }
+.ov-modem .bars i:nth-child(3) { height: 14px; }
+.ov-modem .bars i:nth-child(4) { height: 18px; }
+.ov-gen {
+  margin-left: 10px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font: 600 12px/1.2 var(--font);
+  letter-spacing: .04em;
+  vertical-align: 3px;
+  color: rgb(var(--link));
+  background: rgb(var(--accent) / .14);
+}
+
+/* 温度. */
+.ov-sensors { gap: 12px; }
+.ov-more > summary { padding: 10px 0; }
+.ov-more { margin-top: 12px; }
+
+/* 存储设备: a card per disk. */
+.ov-disks { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; padding: 0; list-style: none; }
+.ov-disk { display: grid; gap: 10px; align-content: start; }
+.ov-disk__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ov-disk__model { font-weight: 500; font-size: 14px; overflow-wrap: anywhere; }
+.ov-disk__meta { margin-top: -4px; font-size: 12.5px; color: rgb(var(--ink-2)); }
+.ov-disk .meters { gap: 10px; }
+
+/* 常用服务 and Docker: a row per service or container. */
+.ov-services { display: grid; padding: 0; list-style: none; }
+.ov-service {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 46px;
+  padding: 6px 0;
+  border-top: 1px solid rgb(var(--hairline));
+  font-size: 14px;
+}
+.ov-service:first-child { border-top: 0; }
+.ov-service__name { grid-column: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; text-decoration: none; font-weight: 500; }
+a.ov-service__name:hover { color: rgb(var(--link)); }
+.ov-service__sub { grid-column: 1; grid-row: 2; font-size: 11.5px; color: rgb(var(--ink-3)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-service .status { grid-column: 2; grid-row: 1 / span 2; padding: 0; background: none; font-size: 12.5px; }
+.ov-service .icon-btn { grid-column: 3; grid-row: 1 / span 2; }
+.ov-service:not(:has(.ov-service__sub)) > * { grid-row: 1; }
+.ov-docker { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.ov-docker .hero-num { margin-bottom: 0; }
+
+/* 最近更改 and 日志告警. */
+.ov-feed { display: grid; padding: 0; list-style: none; }
+.ov-feed__item { display: grid; gap: 3px; padding: 9px 0; border-top: 1px solid rgb(var(--hairline)); min-width: 0; }
+.ov-feed__item:first-child { padding-top: 0; border-top: 0; }
+.ov-feed__title { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.ov-feed__sub { font-size: 12.5px; color: rgb(var(--ink-3)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ov-event__head { display: flex; align-items: center; gap: 8px; }
+.ov-event__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgb(var(--ink-2));
+  overflow-wrap: anywhere;
+}
+
+/* 快捷操作: a well button per action. */
+.ov-actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.ov-action {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 16px;
+  font: 500 13.5px/1.25 var(--font);
+  text-align: left;
+  color: rgb(var(--ink));
+  background: rgb(var(--well) / var(--well-a));
+  box-shadow: inset 0 -1px 0 rgb(var(--well-edge) / var(--well-edge-a));
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease), scale var(--t-fast) var(--ease);
+}
+.ov-action svg { color: rgb(var(--link)); }
+.ov-action[data-danger] svg { color: rgb(var(--danger)); }
+.ov-action:active { scale: .97; }
+.ov-action:disabled { opacity: .55; cursor: default; scale: none; }
+@media (hover: hover) {
+  .ov-action:not(:disabled):hover { background: rgb(var(--well) / var(--well-hover-a)); }
+}
+
+/* The tile library. */
+.ov-lib { display: grid; gap: 18px; padding-bottom: 4px; }
+.ov-lib__heading { margin-bottom: 8px; font: 600 13px/1.2 var(--font-display); letter-spacing: .08em; color: rgb(var(--ink-2)); }
+.ov-lib__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; list-style: none; }
+.ov-lib__item { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; }
+.ov-lib__item[data-disabled] { opacity: .7; }
+.ov-lib__item .sbtn { flex: none; gap: 6px; }
+.ov-lib__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ov-lib__text b { font-size: 14px; font-weight: 500; }
+.ov-lib__text span { font-size: 12.5px; line-height: 1.45; color: rgb(var(--ink-2)); }
+.ov-lib__unavailable .ov-lib__list { padding-bottom: 6px; }
+@media (max-width: 720px) {
+  .ov-lib__list { grid-template-columns: minmax(0, 1fr); }
+}
+/* On a phone the button sits beside the name and the line under both gets the full width. */
+@media (max-width: 560px) {
+  .ov-lib__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; }
+  .ov-lib__text { display: contents; }
+  .ov-lib__text b { grid-column: 2; grid-row: 1; align-self: center; }
+  .ov-lib__item .sbtn { grid-column: 3; grid-row: 1; }
+  .ov-lib__text span { grid-column: 1 / -1; grid-row: 2; }
+}

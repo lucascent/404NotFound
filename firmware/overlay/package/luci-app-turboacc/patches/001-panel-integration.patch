@@ -1,0 +1,98 @@
+--- a/custom/luci-app-turboacc/root/etc/uci-defaults/turboacc
++++ b/custom/luci-app-turboacc/root/etc/uci-defaults/turboacc
+@@ -2,8 +2,6 @@
+ 
+ # Full cone NAT, flow offloading and the TCP CCA are kept in the firewall config like in lede,
+ # the turboacc config only holds the Shortcut-FE options
+-
+-kernel_ver="$(uname -r)"
+ 
+ if [ "$(uci -q get "turboacc.global.set")" = "1" ]; then
+ 	# Older versions copied their settings to the firewall config on start, except the TCP CCA and MediaTek HNAT
+@@ -28,56 +26,11 @@
+ 		uci -q delete "turboacc.config.$opt"
+ 	done
+ else
+-	cat <<-EOF > "/etc/config/turboacc"
+-
+-	config turboacc 'global'
+-		option set '1'
+-
+-	config turboacc 'config'
+-		option fastpath 'disabled'
+-
+-	EOF
+-
+-	flow_offloading="0"
+-	flow_offloading_hw="0"
+-
+-	if [ -e "/etc/init.d/qca-nss-ecm" ]; then
+-		# NSS ECM is enabled in its own config
+-		:
+-	elif [ -e "/lib/modules/$kernel_ver/mtkhnat.ko" ]; then
+-		flow_offloading="3"
+-	elif [ -e "/lib/modules/$kernel_ver/xt_FLOWOFFLOAD.ko" ] || [ -e "/lib/modules/$kernel_ver/nft_flow_offload.ko" ]; then
+-		flow_offloading="1"
+-		if grep -qE "mt762|^DISTRIB_TARGET=['\"]?airoha/" "/etc/openwrt_release"; then
+-			flow_offloading_hw="1"
+-		fi
+-	elif [ -e "/lib/modules/$kernel_ver/fast-classifier.ko" ]; then
+-		uci -q set "turboacc.config.fastpath"="fast_classifier"
+-		uci -q set "turboacc.config.fastpath_fc_br"="1"
+-		if [ -d "/proc/sys/net/ipv6" ]; then
+-			uci -q set "turboacc.config.fastpath_fc_ipv6"="1"
+-		else
+-			uci -q set "turboacc.config.fastpath_fc_ipv6"="0"
+-		fi
+-	elif [ -e "/lib/modules/$kernel_ver/shortcut-fe-cm.ko" ]; then
+-		uci -q set "turboacc.config.fastpath"="shortcut_fe_cm"
+-	fi
+-
+-	uci -q set "firewall.@defaults[0].flow_offloading"="$flow_offloading"
+-	if [ "$flow_offloading_hw" = "1" ]; then
+-		uci -q set "firewall.@defaults[0].flow_offloading_hw"="1"
+-	else
+-		uci -q delete "firewall.@defaults[0].flow_offloading_hw"
+-	fi
+-
+-	if [ -e "/lib/modules/$kernel_ver/xt_FULLCONENAT.ko" ] || [ -e "/lib/modules/$kernel_ver/nft_fullcone.ko" ]; then
+-		uci -q set "firewall.@defaults[0].fullcone"="1"
+-	else
+-		uci -q set "firewall.@defaults[0].fullcone"="0"
+-	fi
+-
+-	# Same default as lede, BBR can be chosen on the page
+-	uci -q set "firewall.@defaults[0].tcpcca"="cubic"
++	# First installation keeps the user's firewall and SQM settings.
++	uci -q set turboacc.global=turboacc
++	uci -q set turboacc.global.set=1
++	uci -q get turboacc.config >/dev/null || uci -q set turboacc.config=turboacc
++	uci -q get turboacc.config.fastpath >/dev/null || uci -q set turboacc.config.fastpath=disabled
+ fi
+ 
+ uci -q commit "turboacc"
+--- a/custom/luci-app-turboacc/root/usr/share/rpcd/ucode/luci.turboacc
++++ b/custom/luci-app-turboacc/root/usr/share/rpcd/ucode/luci.turboacc
+@@ -7,7 +7,7 @@
+ let mtk_wed_modules = [ "mt7915e", "mt7996e" ];
+ 
+ function readfile(path) {
+-    s = fs.readfile(path);
++    let s = fs.readfile(path);
+     return trim(s);
+ }
+ 
+@@ -44,10 +44,10 @@
+         "luci.turboacc": {
+                 getSystemFeatures: {
+                         call: function() {
+-                                boardinfo = ubus.call("system", "board", {});
+-                                kernel = boardinfo.kernel;
++                                let boardinfo = ubus.call("system", "board", {});
++                                let kernel = boardinfo.kernel;
+ 
+-                                features  = {
++                                let features  = {
+                                         hasIPV6           : fs.access("/proc/net/ipv6_route"),
+                                         hasFLOWOFFLOADING : fs.access("/lib/modules/" + boardinfo.kernel + "/xt_FLOWOFFLOAD.ko") || fs.access("/lib/modules/" + boardinfo.kernel + "/nft_flow_offload.ko"),
+                                         hasHWFLOWOFFLOADING : has_hw_flow_offloading(boardinfo.release?.target),

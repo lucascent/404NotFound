@@ -1,0 +1,41 @@
+--- a/custom/luci-app-turboacc/root/usr/share/rpcd/ucode/luci.turboacc
++++ b/custom/luci-app-turboacc/root/usr/share/rpcd/ucode/luci.turboacc
+@@ -8,7 +8,7 @@
+ 
+ function readfile(path) {
+     let s = fs.readfile(path);
+-    return trim(s);
++    return trim(s || "");
+ }
+ 
+ function has_mtkwed_module(kernel) {
+@@ -44,20 +44,20 @@
+         "luci.turboacc": {
+                 getSystemFeatures: {
+                         call: function() {
+-                                let boardinfo = ubus.call("system", "board", {});
+-                                let kernel = boardinfo.kernel;
++                                let boardinfo = ubus.call("system", "board", {}) || {};
++                                let kernel = boardinfo.kernel || readfile("/proc/sys/kernel/osrelease");
+ 
+                                 let features  = {
+                                         hasIPV6           : fs.access("/proc/net/ipv6_route"),
+-                                        hasFLOWOFFLOADING : fs.access("/lib/modules/" + boardinfo.kernel + "/xt_FLOWOFFLOAD.ko") || fs.access("/lib/modules/" + boardinfo.kernel + "/nft_flow_offload.ko"),
++                                        hasFLOWOFFLOADING : fs.access("/sys/module/nft_flow_offload") || fs.access("/lib/modules/" + kernel + "/xt_FLOWOFFLOAD.ko") || fs.access("/lib/modules/" + kernel + "/nft_flow_offload.ko"),
+                                         hasHWFLOWOFFLOADING : has_hw_flow_offloading(boardinfo.release?.target),
+-                                        hasFASTCLASSIFIER : fs.access("/lib/modules/" + boardinfo.kernel + "/fast-classifier.ko"),
+-                                        hasSHORTCUTFECM   : fs.access("/lib/modules/" + boardinfo.kernel + "/shortcut-fe-cm.ko"),
++                                        hasFASTCLASSIFIER : fs.access("/lib/modules/" + kernel + "/fast-classifier.ko"),
++                                        hasSHORTCUTFECM   : fs.access("/lib/modules/" + kernel + "/shortcut-fe-cm.ko"),
+                                         hasNSSECM         : fs.access("/etc/init.d/qca-nss-ecm"),
+-                                        hasMEDIATEKHNAT   : fs.access("/lib/modules/" + boardinfo.kernel + "/mtkhnat.ko"),
+-                                        hasMTKWEDWO       : (system("grep -Eq 'mediatek' /etc/openwrt_release") == 0) && has_mtkwed_module(boardinfo.kernel),
+-                                        hasXTFULLCONENAT  : fs.access("/lib/modules/" + boardinfo.kernel + "/xt_FULLCONENAT.ko"),
+-                                        hasNFTFULLCONENAT  : fs.access("/lib/modules/" + boardinfo.kernel + "/nft_fullcone.ko"),
++                                        hasMEDIATEKHNAT   : fs.access("/lib/modules/" + kernel + "/mtkhnat.ko"),
++                                        hasMTKWEDWO       : (system("grep -Eq 'mediatek' /etc/openwrt_release") == 0) && has_mtkwed_module(kernel),
++                                        hasXTFULLCONENAT  : fs.access("/lib/modules/" + kernel + "/xt_FULLCONENAT.ko"),
++                                        hasNFTFULLCONENAT  : fs.access("/sys/module/nft_fullcone") || fs.access("/lib/modules/" + kernel + "/nft_fullcone.ko"),
+                                         hasTCPCCA         : readfile("/proc/sys/net/ipv4/tcp_available_congestion_control")
+                                 };
+ 

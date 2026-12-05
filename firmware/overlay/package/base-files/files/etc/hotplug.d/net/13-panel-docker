@@ -1,0 +1,11 @@
+# Record the identity of a bridge created during an opted-in Docker start.
+# A pre-existing bridge, live container ports and later replacements are kept.
+[ "${ACTION:-}" = add ] && [ "${INTERFACE:-${DEVICENAME:-}}" = docker0 ] || exit 0
+runtime=/var/run/openwrt-panel-docker
+[ -f "$runtime/expect-bridge" ] && [ -d /sys/class/net/docker0/bridge ] || exit 0
+read -r index < /sys/class/net/docker0/ifindex || exit 0
+case "$index" in ''|*[!0-9]*) exit 0;; esac
+if [ -z "${IFINDEX:-}" ] || [ "$IFINDEX" = "$index" ]; then
+	(umask 077; printf '%s\n' "$index" > "$runtime/bridge-ifindex")
+	rm -f "$runtime/expect-bridge"
+fi

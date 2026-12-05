@@ -1,0 +1,88 @@
+#!/bin/sh
+set -eu
+umask 077
+verb=${1:-} id=${2:-}
+case "$verb" in
+ prepare|inputs)
+   [ "$#" = 2 ] || exit 2
+   case "$id" in tcpdump|zerotier|sqm-scripts|luci-app-mosdns|mwan3|lldpd|frpc|frps|qosify|netifyd|banip|suricata|p0f|iperf3|flent|wakeonlan|internet-detector|ddns-scripts) ;; *) exit 2;; esac
+   dir=/tmp/openwrt-panel-input/$id
+   if [ "$verb" = prepare ]; then mkdir -p "$dir"; fi
+   [ -d "$dir" ] || exit 0
+   for f in "$dir"/*; do [ ! -f "$f" ] || basename "$f"; done
+   exit 0;;
+ eve)
+   case "$id" in suri-live|suri-pcap|suri-nfq|suri-afpacket) ;; *) exit 2;; esac
+   log=/tmp/openwrt-panel-jobs/$id/output/eve.json; [ ! -f "$log" ] || tail -c 60000 "$log"
+   exit 0;;
+ outputs)
+   case "$id" in zt-dump) suffix='zerotier_dump.txt';; tcp-capture) suffix='capture.pcap';; ts-cert) suffix='node.*';; flent-run|flent-batch) suffix='*.flent.gz';; suri-live|suri-pcap|suri-nfq|suri-afpacket) suffix='*.json';; *) exit 2;; esac
+   for f in "/tmp/openwrt-panel-jobs/$id/output"/$suffix; do [ ! -f "$f" ] || basename "$f"; done
+   exit 0;;
+esac
+case "$id" in
+ ddns-*~*)
+   pkg=ddns-scripts; instance=${id#*~}; kind=${id%~*}; kind=${kind#ddns-}
+   case "$instance" in ''|*[!A-Za-z0-9_]*) exit 2;; esac
+   [ "${#instance}" -le 80 ] && [ "$(uci -q get "ddns.$instance")" = service ] || exit 2
+   case "$kind" in update|ip) ;; *) exit 2;; esac
+   path=/etc/openwrt-panel/ddns/$instance-$kind.sh;;
+ detector-*~*)
+   pkg=internet-detector; instance=${id#*~}; kind=${id%~*}; kind=${kind#detector-}
+   case "$instance" in ''|*[!a-zA-Z0-9_]*) exit 2;; esac
+   [ "${#instance}" -le 80 ] && [ "$(uci -q get "internet-detector.$instance")" = instance ] || exit 2
+   case "$kind" in up|down|regular|public-ip) ;; *) exit 2;; esac
+   path=/etc/internet-detector/$kind-script.$instance;;
+ zt-local) pkg=zerotier; path=/etc/zerotier.conf;;
+ mosdns-config) pkg=luci-app-mosdns; path=/etc/mosdns/config_custom.yaml;;
+ mosdns-whitelist|mosdns-blocklist|mosdns-greylist|mosdns-ddnslist|mosdns-hosts|mosdns-redirect|mosdns-local-ptr|mosdns-streaming)
+   pkg=luci-app-mosdns; path=/etc/mosdns/rule/${id#mosdns-}.txt;;
+ sqm-env) pkg=sqm-scripts; path=/etc/sqm/sqm.conf;;
+ mwan-hook) pkg=mwan3; path=/etc/mwan3.user;;
+ lldp-extra) pkg=lldpd; path=/etc/lldpd.d/90-panel.conf;;
+ frpc-native) pkg=frpc; path=/etc/openwrt-panel/frpc.json;;
+ frps-native) pkg=frps; path=/etc/openwrt-panel/frps.json;;
+ qos-default) pkg=qosify; path=/etc/qosify/00-defaults.conf;;
+ netify-config) pkg=netifyd; path=/etc/netifyd.conf;;
+ netify-apps) pkg=netifyd; path=/etc/netify.d/netify-apps.conf;;
+ ban-allow) pkg=banip; path=/etc/banip/banip.allowlist;;
+ ban-block) pkg=banip; path=/etc/banip/banip.blocklist;;
+ ban-feeds) pkg=banip; path=/etc/banip/banip.custom.feeds;;
+ suri-yaml) pkg=suricata; path=/etc/suricata/suricata.yaml;;
+ suri-rules) pkg=suricata; path=/etc/suricata/rules/local.rules;;
+ suri-class) pkg=suricata; path=/etc/suricata/classification.config;;
+ suri-refs) pkg=suricata; path=/etc/suricata/reference.config;;
+ suri-threshold) pkg=suricata; path=/etc/suricata/threshold.config;;
+ p0f-fp) pkg=p0f; path=/etc/p0f/p0f.fp;;
+ *) exit 2;;
+esac
+digest() { if [ -f "$path" ]; then sha256sum "$path" | cut -d ' ' -f1; else echo missing; fi; }
+case "$verb" in
+ info) [ "$#" = 2 ] || exit 2; digest;;
+ save)
+   [ "$#" = 4 ] || exit 2
+   case "$4" in ''|*[!a-f0-9]*) exit 2;; esac
+   [ "${#4}" = 32 ] || exit 2
+   upload=/tmp/openwrt-panel-input/$pkg/$4
+   [ -f "$upload" ] && [ ! -L "$upload" ] && [ "$(wc -c < "$upload")" -le 8388608 ] || exit 2
+   trap 'rm -f "$upload"' EXIT
+   mkdir -p /tmp/openwrt-panel-jobs
+   exec 9>"/tmp/openwrt-panel-jobs/asset-$id.lock"; flock -x 9
+   [ "$(digest)" = "$3" ] || { echo '设备文件已被其他操作修改，请重新读取。' >&2; exit 1; }
+   dir=${path%/*}
+   [ -d "$dir" ] || mkdir -p "$dir"
+   [ ! -L "$path" ] || exit 2
+   tmp=$(mktemp "$dir/.panel.XXXXXX")
+   trap 'rm -f "$tmp" "$upload"' EXIT
+   if [ -f "$path" ]; then cp -p "$path" "$tmp"; elif [ "$pkg" = internet-detector ] || [ "$pkg" = ddns-scripts ]; then chmod 0700 "$tmp"; else chmod 0600 "$tmp"; fi
+   cat "$upload" > "$tmp"
+   case "$id" in
+     sqm-env|mwan-hook) /bin/sh -n "$tmp" || exit 1;;
+     frpc-native|frps-native)
+       chmod 0600 "$tmp"
+       "$pkg" verify -c "$tmp" || exit 1;;
+   esac
+   mv -f "$tmp" "$path"
+   digest;;
+ *) exit 2;;
+esac

@@ -1,0 +1,87 @@
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100svh;
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  color: #fff;
+  background: rgb(var(--page));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+button, input { font: inherit; color: inherit; }
+img, svg { display: block; }
+::selection { background: rgb(var(--accent) / .3); }
+
+:focus-visible {
+  outline: 2px solid rgb(var(--link, var(--accent-pale)));
+  outline-offset: 3px;
+}
+
+/* The picture behind everything. The scene fills the stage with background images and moves
+   it; the grain and the vignette stay put. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: rgb(var(--page));
+}
+.backdrop__stage {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.backdrop__layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.backdrop__grain {
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  opacity: .07;
+  mix-blend-mode: overlay;
+}
+.backdrop__vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(130% 95% at 50% 42%, transparent 58%, rgb(0 0 0 / .2));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+.panel-signature {
+  text-align: right;
+  max-width: 100%;
+  justify-self: end;
+  padding-top: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+/* The build signature is plain type on the picture, on every screen: no glass plate behind it. */
+.glass--bare.panel-signature::before { display: none; }
